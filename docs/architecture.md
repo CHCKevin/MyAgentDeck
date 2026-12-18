@@ -1,0 +1,107 @@
+# AgentDeck 系統架構
+
+最後核對日期為 2026-12-18。程式基準為 `develop` 的 `ab90d13`（PR #2）。本文件持續更新，記錄目前行為及已核准的設計決策。
+
+| 範圍 | 進度 | 閱讀重點 |
+|---|---|---|
+| Phase 1 與 PR #2 | 已實作 | 終端機、工作階段、目錄補完與畫面推估 |
+| Phase 2A | 通訊、狀態、設定設計已核准，尚未實作 | 三款 CLI 的原生事件與備援 |
+| Phase 2B、2C | 後續規劃 | Windows 通知、側邊欄分群。2A 保留目前頁籤順序 |
+
+歷史資料見 [Phase 1 規格](ref/20261218_agentdeck_phase_1_specification.md) 與 [初期架構評估](ref/20261218_agentdeck_phase_1_architecture_review.md)。建置及測試方式見 [README](../README.md)。
+
+## 1. 目前架構
+
+一個 WPF 視窗管理多個頁籤。所有終端機共用單一 WebView2，每個已啟動的頁籤有獨立的 xterm.js 實例與 ConPTY。切換頁籤時，背景程序繼續運作。
+
+```text
+WPF MainWindow ── SessionManager ── SessionTab（可尚未啟動）
+                                       │
+                                TerminalSession
+                                       │
+                                   PtyProcess ── ConPTY ── CLI
+
+輸出   PtyProcess → TerminalOutputPump → TerminalBridge → xterm.js
+確認   xterm.js 寫入回呼 → ack → 放行同一代次的下一批輸出
+輸入   目前頁籤 → TerminalBridge → TerminalSession → PtyProcess
+活動   activity.js → TerminalBridge → SessionTab.UpdateActivity
+```
+
+| 元件 | 責任與邊界 |
+|---|---|
+| [AgentDeck.Core](../src/AgentDeck.Core) | .NET 8 類別庫。CommandResolver 解析指令，PtyProcess 封裝 Porta.Pty 1.0.7。TerminalSession 管理啟動、退出、重啟與取消。 |
+| [AgentDeck](../src/AgentDeck) | .NET 8 WPF。MainWindow 協調 UI 與生命週期。SessionManager 保存頁籤集合、選取項目，依 SessionKey 尋找對應頁籤。 |
+| [TerminalBridge](../src/AgentDeck/TerminalBridge.cs) | 限定 WebView2 入口為 `https://app.local/index.html`。以 JSON 訊息傳遞輸入、尺寸、快捷鍵、活動及輸出確認。 |
+| [離線終端機](../src/AgentDeck/Assets/terminal) | terminal.js 管理各 xterm.js 實例、焦點與縮放。activity.js 依輸入及畫面推估狀態。 |
+| [設定與還原](../src/AgentDeck/ProfileStore.cs) | ProfileStore 載入啟動範本。SessionStore 在正常關閉時以暫存檔替換工作階段紀錄。 |
+
+**程序與頁籤。** 每次重啟都沿用頁籤並增加 Generation。SessionKey 由頁籤 ID 和 Generation 組成，輸出再加批次序號。舊代次的輸出確認不能解除新程序的等待。程序自然退出後保留畫面並顯示退出碼。
+
+**本機資料。** `%LOCALAPPDATA%\AgentDeck\profiles.json` 保存啟動範本，`sessions.json` 保存仍在清單中的名稱、指令、參數與工作目錄等設定。參數為明文，避免放入機密。重啟應用程式只還原清單，使用者在該列選 Restart 才執行指令。Rename 只修改該頁籤。終端機內容不寫入工作階段紀錄。
+
+**目前限制。** Running 僅代表程序存活。現有活動推估可能受語言、提示文字與版面影響。今日的 Completed 表示背景從 Working 回到提示，不能證明任務成功。下文的 Hooks、來源標示和規則尚未交付。
+
+## 2. Phase 2A 已核准的通訊設計
+
+目標是讓使用者不切換頁籤也能判斷哪個任務需要處理。Claude Code、Codex CLI 與 Antigravity CLI 同時納入。PowerShell 與自訂指令保留既有終端機功能。
+
+```text
+CLI 原生事件 → 各 CLI 轉接程式 → 本機 HTTP 接收端 → 驗證、分派 ─┐
+終端機畫面 → 既有畫面辨識 → 補足缺少的事件 ────────────────────┼→ 狀態協調 → 頁籤
+程序啟動、退出與重啟 ─────────────────────────────────────────┘
+```
+
+1. 每個 AgentDeck 程序共用一個接收端，只監聽 `127.0.0.1`，動態配置連接埠。現有 WebView2 訊息橋接維持獨立。
+2. 每次啟動產生獨立隨機 Token，綁定 SessionKey。重啟、關閉時撤銷舊憑證。Token 不寫入永久設定或診斷紀錄。
+3. 轉接程式僅傳遞狀態所需的事件與識別資訊。不得轉送 Prompt、原始碼、完整工具參數或工具結果。非 AgentDeck 啟動的 CLI 不傳送事件。
+4. 接收端驗證憑證、代次和事件格式後快速回應，背景處理 UI 更新。接收端不可用時轉接程式須快速返回，不代替使用者作授權決策。
+5. 判斷優先順序為程序生命週期、適用的原生事件、畫面推估、Unknown。畫面推估加上 `≈`。只在缺少對應原生訊號時補足，不因動畫覆蓋已確認的 Waiting。
+
+## 3. Phase 2A 已核准的狀態規則
+
+程序、任務與 Hooks 連線各自有狀態。Generation 區分程序，TurnId 區分同一程序內的多輪任務。舊代次、舊輪次和重複事件不得覆蓋當前狀態。
+
+| 顯示 | 進入條件 | 離開條件 |
+|---|---|---|
+| 未啟動 | 從紀錄還原 | Restart |
+| Idle | 已確認可接受新指令，或前景本輪正常結束 | 送出新任務 |
+| Working | 新任務開始或確認繼續執行 | 需要介入、本輪結束或程序退出 |
+| Waiting | 必須由使用者授權、回答或選擇才能繼續 | 確認已繼續或本輪結束 |
+| Completed | 背景主任務本輪正常結束，結果尚未查看 | 切回該頁籤即標記已讀並轉 Idle |
+| Failed | 確認本輪任務失敗 | 同一程序內保留至下一個新任務 |
+| Interrupted | 確認使用者中斷 | 同一程序內保留至下一個新任務 |
+| Exited | 程序已退出 | 顯示退出碼，直到 Restart 或移除 |
+| Unknown | 無足夠依據 | 收到可信訊號後更新 |
+
+**衝突處理。** 長時間安靜不代表完成。單次工具失敗不代表整輪失敗。按 Esc 不足以確認中斷。子代理結束不能結束主任務。單獨收到 Stop 須依 CLI 語意核對輪次與結果，無法判定時僅能顯示推估或 Unknown。已確認的 Failed 或 Interrupted 不因切換頁籤而清除。
+
+**顯示與追蹤。** 保存 ActivityState、ActivitySource、LastActivityAt、TaskStartedAt、TaskCompletedAt、TurnId、Generation 與 IsUnread。狀態 Tooltip 說明來源、最後事件類型、起始及經過時間，推估狀態顯示最後更新時間。這些執行期資料不隨頁籤還原。
+
+## 4. Phase 2A 已核准的設定流程
+
+標題右側齒輪開啟 Hooks 管理。各 CLI 可獨立偵測、啟用、停用、診斷、移除及還原。已寫入設定不代表連線成功。
+
+| 狀態 | 意義 |
+|---|---|
+| Configured / Connected | 已設好、尚待驗證／已收到有效事件 |
+| Pending / Fallback | 等待授權或信任／改用畫面推估 |
+| Disabled / Error | 使用者停用／設定或通訊異常 |
+
+優先採用單次啟動注入。若需持久設定，先顯示完整路徑、影響範圍、實際命令與差異。取得同意後才備份並合併，保留其他 Hooks。拒絕時繼續提供畫面辨識。遵守 CLI 本身的信任審查。移除時只清理 AgentDeck 管理的項目，若有外部修改衝突則停止寫入。還原備份前再次確認差異。
+
+**整合驗證入口。** 依安裝版本逐一驗證啟動注入、事件欄位、授權與結束語意。不可預設三者支援相同事件或設定範圍。
+
+- [Claude Code Hooks](https://code.claude.com/docs/en/hooks)
+- [Codex Hooks](https://developers.openai.com/codex/hooks/)
+- [Antigravity CLI Hooks](https://antigravity.google/docs/hooks/?tab=cli)
+
+## 5. 維護與決策紀錄
+
+每次功能設計定案時更新對應章節。實作完成後，依實際程式與測試結果把已驗證部分移入現況，保留未完成項目的限制。架構修改與文件一起提交，更新核對日期、基準與下表。勿將 Token、使用者設定或暫存預覽檔納入文件。
+
+| 日期 | 決策 | 原因 |
+|---|---|---|
+| 2026-12-18 | 以 PR #2 為現況基準 | 同時記錄現有的畫面推估和工作階段還原行為 |
+| 2026-12-18 | 2A 採本機 HTTP、每代獨立憑證與各 CLI 轉接 | 同一 CLI 可並行多個頁籤，重啟後隔離晚到事件 |
+| 2026-12-18 | 以原生事件優先，推估標示 ≈ | 避免把畫面推測當成已確認結果 |
+| 2026-12-18 | 設定採混合模式並保留使用者審查 | 減少對既有 CLI 環境的影響 |
