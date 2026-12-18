@@ -1,0 +1,36 @@
+[
+  {
+    "name": "PowerShell",
+    "cliType": "Shell",
+    "workingDir": "D:\\working\\",
+    "command": "pwsh.exe",
+    "args": [
+      "-NoLogo"
+    ],
+    "badgeColor": "#94A3B8"
+  },
+  {
+    "name": "Claude Code",
+    "cliType": "Claude",
+    "workingDir": "D:\\working\\",
+    "command": "claude",
+    "args": [],
+    "badgeColor": "#F09C72"
+  },
+  {
+    "name": "Codex CLI",
+    "cliType": "Codex",
+    "workingDir": "D:\\working\\",
+    "command": "codex",
+    "args": [],
+    "badgeColor": "#59DBAD"
+  },
+  {
+    "name": "Antigravity CLI",
+    "cliType": "Antigravity",
+    "workingDir": "D:\\working\\",
+    "command": "agy",
+    "args": [],
+    "badgeColor": "#82B3FF"
+  }
+]

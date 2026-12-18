@@ -1,0 +1,85 @@
+using Porta.Pty;
+using System.Text;
+
+namespace AgentDeck.Core;
+
+public sealed class PtyProcess : IAsyncDisposable
+{
+    readonly IPtyConnection connection;
+    readonly Lazy<Task> shutdown;
+    public int Pid => connection.Pid;
+    public Task<int> Exit { get; }
+    public StreamReader Output { get; }
+
+    PtyProcess(IPtyConnection pty)
+    {
+        connection = pty;
+        Output = new(pty.ReaderStream, Encoding.UTF8, false, 4096, true);
+        Exit = Task.Run(() =>
+        {
+            while (!pty.WaitForExit(250)) { }
+            return pty.ExitCode;
+        });
+        shutdown = new(StopAsync);
+    }
+
+    public static async Task<PtyProcess> StartAsync(Launch launch, CancellationToken ct = default)
+    {
+        ct.ThrowIfCancellationRequested();
+        var connection = await PtyProvider.SpawnAsync(new PtyOptions
+        {
+            App = launch.App,
+            CommandLine = launch.Args,
+            Cwd = launch.Directory,
+            VerbatimCommandLine = launch.Verbatim,
+            Name = "xterm-256color",
+            Cols = 100,
+            Rows = 30
+        }, ct);
+        var process = new PtyProcess(connection);
+        if (ct.IsCancellationRequested)
+        {
+            await process.DisposeAsync();
+            ct.ThrowIfCancellationRequested();
+        }
+        return process;
+    }
+
+    public void Resize(int cols, int rows)
+    {
+        if (cols is < 1 or > 1000 || rows is < 1 or > 1000)
+            throw new ArgumentOutOfRangeException();
+        connection.Resize(cols, rows);
+    }
+
+    public async Task WriteAsync(string text, CancellationToken ct = default)
+    {
+        await connection.WriterStream.WriteAsync(Encoding.UTF8.GetBytes(text), ct);
+        await connection.WriterStream.FlushAsync(ct);
+    }
+
+    async Task StopAsync()
+    {
+        try
+        {
+            if (!Exit.IsCompleted)
+            {
+                await WriteAsync("\x03").WaitAsync(TimeSpan.FromMilliseconds(300))
+                    .ConfigureAwait(false);
+                await Task.WhenAny(Exit, Task.Delay(400)).ConfigureAwait(false);
+            }
+        }
+        catch (Exception e) when (e is IOException or TimeoutException or ObjectDisposedException) { }
+        finally
+        {
+            await Task.Run(() =>
+            {
+                try { if (!Exit.IsCompleted) connection.Kill(); }
+                catch (System.ComponentModel.Win32Exception) when (Exit.IsCompletedSuccessfully) { }
+                finally { connection.Dispose(); }
+            });
+        }
+    }
+
+    public ValueTask DisposeAsync() => new(shutdown.Value);
+}

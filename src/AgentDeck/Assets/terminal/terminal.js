@@ -1,0 +1,78 @@
+'use strict';
+const host = window.chrome.webview;
+const sessions = new Map();
+let active, timer;
+function fit() {
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+        if (!active) return;
+        const {term, addon, send} = active;
+        addon.fit();
+        send('resize', {cols:term.cols, rows:term.rows});
+    }, 50);
+}
+new ResizeObserver(fit).observe(document.documentElement);
+window.addEventListener('resize', fit);
+function create(id, generation) {
+    const send = (type, fields = {}) => host.postMessage({type,id,generation,...fields});
+    const el = document.body.appendChild(document.createElement('main'));
+    const term = new Terminal({
+        fontFamily: '"Cascadia Mono", "JetBrains Mono", Consolas, "Microsoft JhengHei UI", monospace',
+        fontSize:15, lineHeight:1.15, cursorBlink:true, scrollback:10000,
+        theme:{background:'#0d1117', foreground:'#dfe6f2',cursor:'#64e1bc',selectionBackground:'#32486a'}
+    });
+    const addon = new FitAddon.FitAddon();
+    term.loadAddon(addon);
+    term.open(el);
+    try {
+        const gl = new WebglAddon.WebglAddon();
+        gl.onContextLoss(() => gl.dispose());
+        term.loadAddon(gl);
+    } catch { /* xterm's default renderer remains available */ }
+    term.onData(data => send('input',{data}));
+    term.attachCustomKeyEventHandler(e => {
+        if (e.isComposing || e.keyCode === 229) return true;
+        const k = e.key.toLowerCase();
+        let action;
+        if (e.ctrlKey && !e.altKey) {
+            if (k === 'tab') action = e.shiftKey ? 'prev' : 'next';
+            if (!e.shiftKey && k === 'n') action = 'new';
+            if (!e.shiftKey && k === 'w') action = 'close';
+            if (e.shiftKey && k === 'c' && term.hasSelection()) action = 'copy';
+            if (e.shiftKey && k === 'v') action = 'paste';
+        } else if (e.altKey && !e.ctrlKey && !e.shiftKey && /^[1-9]$/.test(k)) action = 'switch';
+        if (!action) return true;
+        e.preventDefault();
+        if (e.type === 'keydown' && !e.repeat) {
+            if (action === 'copy') navigator.clipboard.writeText(term.getSelection());
+            else if (action === 'paste') navigator.clipboard.readText().then(text => term.paste(text));
+            else send('shortcut',{action,index:action === 'switch' ? Number(k) : 0});
+        }
+        return false;
+    });
+    sessions.set(id,{el,term,addon,generation,send});
+}
+host.addEventListener('message', ({data:m}) => {
+    const s = sessions.get(m.id);
+    if (m.type === 'create' && !s) return create(m.id,m.generation);
+    if (!s || s.generation !== m.generation) return;
+    switch (m.type) {
+        case 'activate':
+            active?.el.classList.remove('active');
+            active = s;
+            s.el.classList.add('active');
+            fit();
+            s.term.focus();
+            break;
+        case 'output':
+            s.term.write(m.data, () => s.send('ack',{sequence:m.sequence}));
+            break;
+        case 'dispose':
+            if (active === s) active = null;
+            s.term.dispose();
+            s.el.remove();
+            sessions.delete(m.id);
+            break;
+    }
+});
+host.postMessage({type:'ready'});
