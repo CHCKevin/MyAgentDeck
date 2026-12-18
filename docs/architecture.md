@@ -1,11 +1,11 @@
 # AgentDeck 系統架構
 
-最後核對日期為 2026-12-18。程式基準為 `develop` 的 `ab90d13`（PR #2）。本文件持續更新，記錄目前行為及已核准的設計決策。
+最後核對日期為 2026-12-19。程式基準為 `develop` 的 `ab90d13`（PR #2）。本文件持續更新，記錄目前行為及已核准的設計決策。
 
 | 範圍 | 進度 | 閱讀重點 |
 |---|---|---|
 | Phase 1 與 PR #2 | 已實作 | 終端機、工作階段、目錄補完與畫面推估 |
-| Phase 2A | 通訊、狀態、設定設計已核准，尚未實作 | 三款 CLI 的原生事件與備援 |
+| [Phase 2A 設計規格](superpowers/specs/2026-12-19-phase-2a-hook-activity-design.md) | 四項設計決策已核准，規格待審閱，尚未實作 | 三款 CLI 的原生事件、備援、模組與驗收 |
 | Phase 2B、2C | 後續規劃 | Windows 通知、側邊欄分群。2A 保留目前頁籤順序 |
 
 歷史資料見 [Phase 1 規格](ref/20261218_agentdeck_phase_1_specification.md) 與 [初期架構評估](ref/20261218_agentdeck_phase_1_architecture_review.md)。建置及測試方式見 [README](../README.md)。
@@ -95,7 +95,20 @@ CLI 原生事件 → 各 CLI 轉接程式 → 本機 HTTP 接收端 → 驗證�
 - [Codex Hooks](https://developers.openai.com/codex/hooks/)
 - [Antigravity CLI Hooks](https://antigravity.google/docs/hooks/?tab=cli)
 
-## 5. 維護與決策紀錄
+## 5. Phase 2A 模組邊界與故障處理（已核准，尚未實作）
+
+| 模組 | 責任 |
+|---|---|
+| HookServer | 綁定本機動態連接埠，驗證請求、限制接收量並快速回應。啟動失敗時保留終端機操作與畫面推估。 |
+| HookSessionRegistry | 將每次啟動的 Token 對應至 SessionKey。重啟前撤銷舊對應，拒絕錯誤憑證。 |
+| ClaudeHookAdapter、CodexHookAdapter、AntigravityHookAdapter | 分別處理事件差異，轉成共用活動事件。未知格式只記錄去識別化的診斷原因。 |
+| ActivityCoordinator | 位於 AgentDeck.Core，依頁籤與輪次協調程序、Hooks、畫面及已讀事件，發布狀態快照。可脫離 WPF 測試。 |
+| HookConfigManager | 偵測安裝能力，預覽、備份、合併、移除及還原設定。遇到格式錯誤或外部修改時停止寫入。 |
+| HookSettingsViewModel | 顯示各 CLI 的授權、診斷與連線狀態。側邊欄依快照更新，不另行判斷任務結果。 |
+
+開發順序為三款 CLI 能力驗證 → 狀態機 → 本機接收與身分驗證 → 三款轉接器 → 設定管理 → WPF 與 Tooltip → 整合和故障測試。各階段的驗收依據見[設計規格第 7、8 節](superpowers/specs/2026-12-19-phase-2a-hook-activity-design.md#7-開發順序與交付依據)。
+
+## 6. 維護與決策紀錄
 
 每次功能設計定案時更新對應章節。實作完成後，依實際程式與測試結果把已驗證部分移入現況，保留未完成項目的限制。架構修改與文件一起提交，更新核對日期、基準與下表。勿將 Token、使用者設定或暫存預覽檔納入文件。
 
@@ -105,3 +118,4 @@ CLI 原生事件 → 各 CLI 轉接程式 → 本機 HTTP 接收端 → 驗證�
 | 2026-12-18 | 2A 採本機 HTTP、每代獨立憑證與各 CLI 轉接 | 同一 CLI 可並行多個頁籤，重啟後隔離晚到事件 |
 | 2026-12-18 | 以原生事件優先，推估標示 ≈ | 避免把畫面推測當成已確認結果 |
 | 2026-12-18 | 設定採混合模式並保留使用者審查 | 減少對既有 CLI 環境的影響 |
+| 2026-12-19 | 2A 由 ActivityCoordinator 統一裁決狀態，先驗證各 CLI 能力再整合 | 防止跨頁籤污染，讓異常、備援與狀態規則可獨立驗證 |
