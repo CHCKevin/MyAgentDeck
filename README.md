@@ -1,7 +1,7 @@
 # MyAgentDeck
 多 AI CLI 統一管理桌面工具
 
-## Phase 1 桌面原型
+## Phase 2A 桌面原型
 
 [修訂規格](docs/ref/20261218_agentdeck_phase_1_specification.md) · [原始架構評估](docs/ref/20261218_agentdeck_phase_1_architecture_review.md)
 
@@ -21,9 +21,18 @@ dotnet run --project src/AgentDeck
 
 ### 工作階段狀態
 
-程式執行期間，側邊欄依送出的 Enter、終端機底部文字與游標所在行推估狀態。Working 表示已送出輸入或畫面出現處理中提示，Waiting 表示偵測到確認選項，Idle 表示回到輸入提示。背景工作從 Working 回到提示時顯示 Completed，切回該列後改為 Idle。Completed 不代表任務成功，長時間沒有輸出也不會直接判定完成。
+側邊欄以原生 Hooks 與終端機畫面判斷活動。Working 表示工作中，Waiting 表示需要操作。背景本輪完成會顯示 Completed，切回後轉為 Idle。Failed 與 Interrupted 保留至下一輪。≈ 表示推估，滑鼠移到狀態可看來源與時間。程序退出則顯示 Exited 與退出碼。
 
-目前未串接原生 Hooks。CLI 版本、語言、畫面排版和一般文字都可能影響辨識。無法判斷時可能顯示「狀態未明」或保留 Working。請切回該頁籤確認。程序退出仍會顯示 Exited 與退出碼。
+### Hooks 設定
+
+點選標題旁的齒輪查看診斷。請先選定一個固定的建置位置。設定中的轉接命令會引用當前 AgentDeck.exe，移動或刪除前應先從原位置預覽並移除整合。
+
+- Claude 直接啟動 claude.exe 時預設加上本次專用的 --settings，已有同名參數則保留原設定。可從齒輪停用。
+- Codex、Antigravity 需分別預覽並同意安裝。請檢查路徑及命令，確認其他工具設定均保留。套用後 Restart，再依 CLI 提示完成信任確認。暫不啟用時仍能使用畫面推估。
+- 套用會保留上一版備份（同目錄的 .agentdeck-backup 及相關標記）。備份和預覽可能含原有敏感設定，請勿分享。停用會撤銷接收資格，移除與還原則須另行確認。
+- Connected 表示已收到事件。個別事件仍可能不支援。若本機 HTTP 被阻擋，請查看診斷；不需要開放外部網路或停用防護。
+
+[架構與驗證範圍](docs/architecture.md) · [各 CLI 能力](docs/phase-2a-capabilities.md) · [交接](handoff.md)
 
 ### 還原工作階段
 

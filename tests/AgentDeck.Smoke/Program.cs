@@ -4,6 +4,8 @@ using System.Text;
 
 try
 {
+    await HookChecks.Run();
+    if (args.Contains("--hooks")) return 0;
     var cwd = Environment.CurrentDirectory;
     async Task Probe(string command, string pattern, string? input, params string[] arguments)
     {

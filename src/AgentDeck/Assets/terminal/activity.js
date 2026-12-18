@@ -27,7 +27,8 @@ function monitorActivity(term, send) {
             if (data === '\r' || data === '\n') {
                 clearTimeout(timer);
                 timer = null;
-                report('Working');
+                previous = 'Working';
+                send('activity', {data:'Submitted'});
             } else if (data === '\x03') report('Unknown');
         },
         output() {

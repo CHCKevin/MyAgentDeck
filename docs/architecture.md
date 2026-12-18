@@ -1,11 +1,11 @@
 # AgentDeck 系統架構
 
-最後核對日期為 2026-12-19。程式基準為 `develop` 的 `ab90d13`（PR #2）。本文件持續更新，記錄目前行為及已核准的設計決策。
+最後核對日期為 2026-12-19。程式基準為 PR #2 與本分支 Phase 2A 原型。本文件持續更新，記錄目前行為及已核准的設計決策。
 
 | 範圍 | 進度 | 閱讀重點 |
 |---|---|---|
 | Phase 1 與 PR #2 | 已實作 | 終端機、工作階段、目錄補完與畫面推估 |
-| [Phase 2A 設計規格](superpowers/specs/2026-12-19-phase-2a-hook-activity-design.md) | 四項設計決策已核准，規格待審閱，尚未實作 | 三款 CLI 的原生事件、備援、模組與驗收 |
+| [Phase 2A 設計規格](superpowers/specs/2026-12-19-phase-2a-hook-activity-design.md) | 規格已核准，已實作原型，待真實任務驗收 | 三款 CLI 的原生事件、備援、模組與驗收 |
 | Phase 2B、2C | 後續規劃 | Windows 通知、側邊欄分群。2A 保留目前頁籤順序 |
 
 歷史資料見 [Phase 1 規格](ref/20261218_agentdeck_phase_1_specification.md) 與 [初期架構評估](ref/20261218_agentdeck_phase_1_architecture_review.md)。建置及測試方式見 [README](../README.md)。
@@ -39,7 +39,7 @@ WPF MainWindow ── SessionManager ── SessionTab（可尚未啟動）
 
 **本機資料。** `%LOCALAPPDATA%\AgentDeck\profiles.json` 保存啟動範本，`sessions.json` 保存仍在清單中的名稱、指令、參數與工作目錄等設定。參數為明文，避免放入機密。重啟應用程式只還原清單，使用者在該列選 Restart 才執行指令。Rename 只修改該頁籤。終端機內容不寫入工作階段紀錄。
 
-**目前限制。** Running 僅代表程序存活。現有活動推估可能受語言、提示文字與版面影響。今日的 Completed 表示背景從 Working 回到提示，不能證明任務成功。下文的 Hooks、來源標示和規則尚未交付。
+**目前限制。** Running 僅代表程序存活。畫面推估受語言與版面影響。原生事件也必須核對輪次，未帶輪次的 Stop 不單獨宣告成功。以下章節記錄設計目標，交付差異見第 5 節。
 
 ## 2. Phase 2A 已核准的通訊設計
 
@@ -95,7 +95,7 @@ CLI 原生事件 → 各 CLI 轉接程式 → 本機 HTTP 接收端 → 驗證�
 - [Codex Hooks](https://developers.openai.com/codex/hooks/)
 - [Antigravity CLI Hooks](https://antigravity.google/docs/hooks/?tab=cli)
 
-## 5. Phase 2A 模組邊界與故障處理（已核准，尚未實作）
+## 5. Phase 2A 模組邊界與故障處理
 
 | 模組 | 責任 |
 |---|---|
@@ -108,6 +108,14 @@ CLI 原生事件 → 各 CLI 轉接程式 → 本機 HTTP 接收端 → 驗證�
 
 開發順序為三款 CLI 能力驗證 → 狀態機 → 本機接收與身分驗證 → 三款轉接器 → 設定管理 → WPF 與 Tooltip → 整合和故障測試。各階段的驗收依據見[設計規格第 7、8 節](superpowers/specs/2026-12-19-phase-2a-hook-activity-design.md#7-開發順序與交付依據)。
 
+### 目前交付與待驗證項目
+
+- [狀態機](../src/AgentDeck.Core/ActivityCoordinator.cs)、[接收端與憑證](../src/AgentDeck.Core/HookServer.cs)、[三款轉接器](../src/AgentDeck.Core/HookAdapter.cs) 已接入 WPF。每次啟動獨立協調器，WPF Dispatcher 序列化快照更新。使用 HttpListener、16 個並行請求上限、4 KiB 請求限制及 128 筆有界佇列。
+- [轉接入口](../src/AgentDeck/App.xaml.cs) 在 WPF 初始化前處理 --agentdeck-hook。環境變數由 ConPTY 子程序繼承。CLI 及其子程序屬於同一信任範圍，Token 只用來隔離工作階段，不防範惡意子程序。網路預算 500 ms，外層等待 750 ms，不含程序冷啟動。
+- [設定視窗](../src/AgentDeck/HookSettingsDialog.xaml) 與 [設定管理](../src/AgentDeck.Core/HookConfigManager.cs) 支援啟停、預覽、備份與還原。Claude 使用本次 --settings，Codex 和 Antigravity 須各自確認寫入。停用後仍可能載入既有轉接命令，需另行移除。
+- 原生訊號覆蓋依版本而異，詳見 [CLI 能力紀錄](phase-2a-capabilities.md)。無輪次識別時無法完整排除同一程序內晚到事件。合成回放可驗證程式行為，仍需登入後驗證實際事件、授權、共用伺服器的環境傳遞、負載及異常終止。
+- [交接紀錄](../handoff.md) 保存執行指令、結果與待辦。原型驗證不代表整份 2A 驗收完成。
+
 ## 6. 維護與決策紀錄
 
 每次功能設計定案時更新對應章節。實作完成後，依實際程式與測試結果把已驗證部分移入現況，保留未完成項目的限制。架構修改與文件一起提交，更新核對日期、基準與下表。勿將 Token、使用者設定或暫存預覽檔納入文件。
@@ -119,3 +127,4 @@ CLI 原生事件 → 各 CLI 轉接程式 → 本機 HTTP 接收端 → 驗證�
 | 2026-12-18 | 以原生事件優先，推估標示 ≈ | 避免把畫面推測當成已確認結果 |
 | 2026-12-18 | 設定採混合模式並保留使用者審查 | 減少對既有 CLI 環境的影響 |
 | 2026-12-19 | 2A 由 ActivityCoordinator 統一裁決狀態，先驗證各 CLI 能力再整合 | 防止跨頁籤污染，讓異常、備援與狀態規則可獨立驗證 |
+| 2026-12-19 | 2A 以同一個 AgentDeck.exe 作為無視窗轉接入口，依各 CLI 選擇設定範圍 | 共用部署版本，避免永久保存每次啟動的憑證 |
