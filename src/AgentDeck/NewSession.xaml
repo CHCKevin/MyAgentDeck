@@ -4,7 +4,39 @@
   <TextBlock Text="新增工作階段" FontSize="20" FontWeight="SemiBold" Margin="0,0,0,18"/>
   <ComboBox Name="Profiles" DisplayMemberPath="Name" SelectionChanged="Pick" Padding="8" Margin="0,0,0,14"/>
   <TextBlock Text="顯示名稱"/><TextBox Name="LabelBox"/>
-  <TextBlock Text="工作目錄"/><TextBox Name="Folder"/>
+  <DockPanel>
+   <TextBlock DockPanel.Dock="Right" Text="↑ ↓ 選擇　Tab 補完　Esc 收起" Foreground="#A5B0C6" FontSize="12"/>
+   <TextBlock Text="工作目錄"/>
+  </DockPanel>
+  <TextBox Name="Folder" TextChanged="FolderChanged" PreviewKeyDown="FolderKey"
+           LostKeyboardFocus="DismissFolders"/>
+  <Popup Name="FolderPopup" PlacementTarget="{Binding ElementName=Folder}" Placement="Bottom"
+         Focusable="False" AllowsTransparency="True">
+   <ListBox Name="Folders" Width="{Binding ActualWidth,ElementName=Folder}" MaxHeight="210"
+            Background="#161922" Foreground="#E6EBF5" BorderBrush="#45546F"
+            Focusable="False" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+            PreviewMouseLeftButtonDown="PickFolder">
+    <ListBox.ItemContainerStyle>
+     <Style TargetType="ListBoxItem">
+      <Setter Property="Focusable" Value="False"/>
+      <Setter Property="Padding" Value="10,6"/>
+      <Setter Property="Template">
+       <Setter.Value>
+        <ControlTemplate TargetType="ListBoxItem">
+         <Border Name="Row" Padding="{TemplateBinding Padding}" Background="Transparent">
+          <TextBlock Text="{Binding}" ToolTip="{Binding}" TextTrimming="CharacterEllipsis"/>
+         </Border>
+         <ControlTemplate.Triggers>
+          <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Row" Property="Background" Value="#283247"/></Trigger>
+          <Trigger Property="IsSelected" Value="True"><Setter TargetName="Row" Property="Background" Value="#23443F"/><Setter Property="Foreground" Value="#64E1BC"/></Trigger>
+         </ControlTemplate.Triggers>
+        </ControlTemplate>
+       </Setter.Value>
+      </Setter>
+     </Style>
+    </ListBox.ItemContainerStyle>
+   </ListBox>
+  </Popup>
   <TextBlock Text="執行檔或指令名稱"/><TextBox Name="Executable"/>
   <TextBlock Text="參數（JSON 字串陣列）"/><TextBox Name="Arguments"/>
   <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,10,0,0">

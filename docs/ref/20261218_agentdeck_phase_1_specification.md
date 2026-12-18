@@ -134,7 +134,7 @@ WebView2 初始化時，應使用 `CoreWebView2.SetVirtualHostNameToFolderMappin
 ### 5.3 模組契約與狀態轉換
 
 - SessionManager 管理頁籤集合與當前選取項目。WebViewTerminalHost 負責初始化及處理瀏覽器失效。TerminalBridge 驗證、序列化及分派訊息。ViewModel 不直接操作 WebView2。
-- TerminalSession 保留頁籤 ID、名稱與設定。啟動依序為 Created → Starting → Running。自然退出時顯示 Exited、退出碼並保留畫面。失敗時顯示 Failed 及重試入口。停止經 Stopping 轉為 Exited。AI 任務狀態延至 Phase 2 獨立管理。
+- TerminalSession 保留頁籤 ID、名稱與設定。啟動依序為 Created → Starting → Running。自然退出時顯示 Exited、退出碼並保留畫面。失敗時顯示 Failed 及重試入口。停止經 Stopping 轉為 Exited。執行期間側邊欄依 xterm 畫面與輸入推估活動，辨識不到時顯示「狀態未明」。原生 Hook 整合延至 Phase 2。
 - Restart 先結束舊程序再遞增 generation，建立新 PtyProcess。序列化生命週期操作，重複點擊不重複啟動。關閉可取消尚未完成的啟動。新舊代次不得共用輸出佇列。
 - PtyProcess 封裝 ConPTY，透過 StreamReader 進行 UTF-8 串流解碼。每個程序的輸入須循序寫入。自然退出須排空尾端資料。
 - TerminalOutputPump 每代獨立使用 64 個區塊的有界佇列，每塊最多 4096 個 UTF-16 碼元。每 16 ms 合併最多 16384 個碼元，避免拆開代理對。每代最多一批等待 ack。佇列滿時暫停讀取，其他頁籤可繼續。取消或前端失效須解除等待並清理讀取工作。
@@ -142,8 +142,9 @@ WebView2 初始化時，應使用 `CoreWebView2.SetVirtualHostNameToFolderMappin
 
 * **`MainWindow.xaml` 佈局規格**：
   * 深色風格（背景參考 `#0F1117`、側邊欄 `#161922`、選中項 `#232838`、終端機背景 `#0D1117`）。
-  * 左側 Sidebar 寬度固定可調（預設 `250px`，帶 `GridSplitter`）：頂部 `[+ New CLI]` 按鈕、中間 Session 列表、底部顯示快捷鍵提示列。
-  * 右側主區：頂部輕量標題列（顯示目前 Session 名稱、工作目錄完整路徑、狀態點、`[Restart]` 與 `[×]` 按鈕），下方填滿單一 `WebView2` 控制項。
+  * 左側 Sidebar 預設寬度為 `250px`，可用 `GridSplitter` 調整。AgentDeck 右側說明圖示以 Tooltip 顯示快捷鍵，下方為 `[+ New CLI]` 按鈕與 Session 列表。右鍵選單提供 Restart 與 Rename，作用於點選的列。
+  * 右側標題列顯示目前 Session 名稱、工作目錄完整路徑、狀態點及 `[×]` 按鈕，下方填滿單一 `WebView2` 控制項。
+  * 正常關閉主視窗時將保留的頁籤依序寫入 `%LOCALAPPDATA%\AgentDeck\sessions.json`。下次只載入名稱與啟動設定，選取時不啟動程序。使用者按 Restart 後才解析指令並啟動。Rename 只更新該頁籤的名稱。已關閉頁籤、終端機輸出與程序狀態不保存。
 
 ---
 

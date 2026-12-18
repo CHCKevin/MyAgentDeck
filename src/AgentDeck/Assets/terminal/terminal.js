@@ -29,7 +29,11 @@ function create(id, generation) {
         gl.onContextLoss(() => gl.dispose());
         term.loadAddon(gl);
     } catch { /* xterm's default renderer remains available */ }
-    term.onData(data => send('input',{data}));
+    const activity = monitorActivity(term, send);
+    term.onData(data => {
+        activity.input(data);
+        send('input',{data});
+    });
     term.attachCustomKeyEventHandler(e => {
         if (e.isComposing || e.keyCode === 229) return true;
         const k = e.key.toLowerCase();
@@ -50,7 +54,7 @@ function create(id, generation) {
         }
         return false;
     });
-    sessions.set(id,{el,term,addon,generation,send});
+    sessions.set(id,{el,term,addon,generation,send,activity});
 }
 host.addEventListener('message', ({data:m}) => {
     const s = sessions.get(m.id);
@@ -65,10 +69,14 @@ host.addEventListener('message', ({data:m}) => {
             s.term.focus();
             break;
         case 'output':
-            s.term.write(m.data, () => s.send('ack',{sequence:m.sequence}));
+            s.term.write(m.data, () => {
+                s.send('ack',{sequence:m.sequence});
+                s.activity.output();
+            });
             break;
         case 'dispose':
             if (active === s) active = null;
+            s.activity.dispose();
             s.term.dispose();
             s.el.remove();
             sessions.delete(m.id);

@@ -9,6 +9,8 @@ namespace AgentDeck;
 public partial class MainWindow : Window
 {
     readonly SessionManager manager = new();
+    readonly SessionStore store = new(Path.Combine(ProfileStore.Root, "sessions.json"));
+    bool canSave;
     readonly TerminalBridge bridge;
     readonly bool smoke = Environment.GetCommandLineArgs().Contains("--smoke");
     bool stopping, disposed;
@@ -27,13 +29,22 @@ public partial class MainWindow : Window
         {
             await bridge.InitializeAsync();
             if (stopping) return;
+            Empty.Text = "按 Ctrl + N 開啟第一個工作階段";
             if (!smoke)
             {
                 try { ProfileStore.Load(); }
                 catch (Exception ex) { MessageBox.Show(this, ex.Message, "請修正 profiles.json 後重新新增"); }
+                try
+                {
+                    Restore(store);
+                    canSave = true;
+                }
+                catch (Exception ex)
+                {
+                    MessageBox.Show(this, ex.Message, "無法讀取 sessions.json，本次不會覆寫紀錄");
+                }
             }
             NewButton.IsEnabled = true;
-            Empty.Text = "按 Ctrl + N 開啟第一個工作階段";
             if (smoke)
             {
                 await SmokeAsync();
@@ -42,6 +53,12 @@ public partial class MainWindow : Window
             }
         }
         catch (Exception ex) { Error(ex.ToString()); }
+    }
+
+    void Restore(SessionStore source)
+    {
+        foreach (var profile in source.Load()) manager.Tabs.Add(new SessionTab(profile));
+        manager.Switch(0);
     }
 
     void Error(string message)
@@ -56,7 +73,16 @@ public partial class MainWindow : Window
     void CloseActive(object sender, RoutedEventArgs e) => Handle("close", 0);
     async void RestartClick(object sender, RoutedEventArgs e)
     {
-        if (manager.Active is { } tab) await StartAsync(tab);
+        if (((FrameworkElement)sender).DataContext is not SessionTab tab || tab.Closing) return;
+        manager.Active = tab;
+        await StartAsync(tab);
+    }
+
+    void RenameClick(object sender, RoutedEventArgs e)
+    {
+        if (((FrameworkElement)sender).DataContext is not SessionTab tab || tab.Closing) return;
+        var dialog = new RenameDialog(tab.Profile.Name) { Owner = this };
+        if (dialog.ShowDialog() == true) tab.Rename(dialog.TitleBox.Text);
     }
 
     async void CloseTab(object sender, RoutedEventArgs e) =>
@@ -65,20 +91,28 @@ public partial class MainWindow : Window
     void Selected(object sender, RoutedEventArgs e)
     {
         if (stopping) return;
-        Browser.Visibility = List.SelectedItem == null ? Visibility.Hidden : Visibility.Visible;
-        if (List.SelectedItem is SessionTab tab && tab.Session.Key.Generation > 0)
+        if (List.SelectedItem is SessionTab tab && tab.Session?.Key.Generation > 0)
             Activate(tab);
+        else
+        {
+            Browser.Visibility = Visibility.Hidden;
+            Empty.Text = List.SelectedItem == null ? "按 Ctrl + N 開啟第一個工作階段"
+                : "工作階段尚未啟動，請在左側按右鍵選擇 Restart";
+        }
     }
 
     void Activate(SessionTab tab)
     {
+        if (tab.Session == null) return;
+        if (tab.Status == "Completed") tab.Status = "Idle";
+        Browser.Visibility = Visibility.Visible;
         bridge.Post("activate", tab.Session.Key);
         Browser.Focus();
     }
 
     async Task<SessionTab> AddAsync(Profile p, Launch launch)
     {
-        var tab = new SessionTab(p, new TerminalSession(launch, bridge.SendAsync));
+        var tab = new SessionTab(p) { Session = new TerminalSession(launch, bridge.SendAsync) };
         manager.Tabs.Add(tab);
         manager.Active = tab;
         await StartAsync(tab);
@@ -90,27 +124,31 @@ public partial class MainWindow : Window
         if (tab.Busy || tab.Closing || stopping) return;
         tab.Busy = true;
         tab.Status = "Starting";
-        var old = tab.Session.Key;
         try
         {
+            var p = tab.Profile;
+            tab.Session ??= new TerminalSession(CommandResolver.Resolve(p.Command, p.WorkingDir, p.Args), bridge.SendAsync);
+            var old = tab.Session.Key;
             if (old.Generation > 0) bridge.Post("dispose", old);
             bridge.Post("create", old with { Generation = old.Generation + 1 });
             await tab.Session.RestartAsync();
             if (tab.Closing || stopping) return;
             if (manager.Active == tab) Activate(tab);
-            tab.Status = "Running";
+            tab.Status = "狀態未明";
             _ = ObserveAsync(tab, tab.Session.Key);
         }
         catch (Exception ex)
         {
             tab.Status = "Failed";
-            if (!tab.Closing) Error(smoke ? ex.ToString() : ex.Message);
+            if (smoke) throw;
+            if (!tab.Closing && !stopping) MessageBox.Show(this, ex.Message, "無法啟動 " + tab.Profile.Name);
         }
         finally { tab.Busy = false; }
     }
 
     async Task ObserveAsync(SessionTab tab, SessionKey key)
     {
+        if (tab.Session == null) return;
         try
         {
             await tab.Session.Completion;
@@ -130,9 +168,9 @@ public partial class MainWindow : Window
         tab.Closing = true;
         try
         {
-            await tab.Session.DisposeAsync();
+            if (tab.Session != null) await tab.Session.DisposeAsync();
             if (stopping) return;
-            bridge.Post("dispose", tab.Session.Key);
+            if (tab.Session != null) bridge.Post("dispose", tab.Session.Key);
             int index = manager.Tabs.IndexOf(tab);
             manager.Tabs.Remove(tab);
             if (manager.Active == null) manager.Switch(Math.Min(index, manager.Tabs.Count - 1));
@@ -186,7 +224,12 @@ public partial class MainWindow : Window
         if (stopping) return;
         stopping = true;
         await Task.Yield();
-        try { await Task.WhenAll(manager.Tabs.Select(t => t.Session.DisposeAsync().AsTask())); }
+        if (canSave)
+        {
+            try { store.Save(manager.Tabs); }
+            catch (Exception ex) { MessageBox.Show(this, ex.Message, "無法儲存工作階段"); }
+        }
+        try { await Task.WhenAll(manager.Tabs.Select(t => t.Session).OfType<TerminalSession>().Select(s => s.DisposeAsync().AsTask())); }
         catch (Exception ex) { report = ex.ToString(); }
         Browser.Dispose();
         disposed = true;
@@ -204,7 +247,7 @@ public partial class MainWindow : Window
         {
             var p = new Profile(name, name, Environment.CurrentDirectory, name, ["--version"], "#FFFFFF");
             var tab = await AddAsync(p, CommandResolver.Resolve(name, p.WorkingDir, p.Args));
-            await tab.Session.Completion.WaitAsync(TimeSpan.FromSeconds(20));
+            await tab.Session!.Completion.WaitAsync(TimeSpan.FromSeconds(20));
             var output = await Browser.CoreWebView2.ExecuteScriptAsync(
                 "Array.from({length:8},(_,i)=>active.term.buffer.active.getLine(i)?.translateToString()).join(' ')");
             if (tab.Session.ExitCode != 0 || !System.Text.RegularExpressions.Regex.IsMatch(output, @"\d+\.\d+"))
@@ -214,6 +257,9 @@ public partial class MainWindow : Window
 
     async Task SmokeAsync()
     {
+        await CheckActivityAsync();
+        await CheckFolderAsync();
+        await CheckRestoreAsync();
         for (int i = 0; i < 3; i++)
         {
             var p = new Profile($"test{i}", "Shell", Environment.CurrentDirectory, "pwsh",
@@ -249,5 +295,113 @@ public partial class MainWindow : Window
         }
         throw new Exception(await Browser.CoreWebView2.ExecuteScriptAsync(
             "[...sessions.values()].map(s=>[s.generation,s===active,s.term.buffer.active.getLine(0)?.translateToString()])"));
+    }
+
+    async Task CheckActivityAsync()
+    {
+        var p = new Profile("Activity", "Shell", Environment.CurrentDirectory, "pwsh",
+            ["-NoProfile", "-Command", "Write-Host 'Working...'; $null=[Console]::ReadLine(); Write-Host 'Confirm [y/n]'; $null=[Console]::ReadLine(); [Console]::Write('PS C:\\> '); Start-Sleep 30"], "#FFFFFF");
+        var tab = await AddAsync(p, CommandResolver.Resolve(p.Command, p.WorkingDir, p.Args));
+        async Task Expect(string state)
+        {
+            for (int i = 0; i < 100 && tab.Status != state; i++) await Task.Delay(50);
+            if (tab.Status != state) throw new Exception($"Expected {state}, got {tab.Status}");
+        }
+        await Expect("Working");
+        await Browser.CoreWebView2.ExecuteScriptAsync(@"active.term.input('\r')");
+        await Expect("Waiting");
+        await Browser.CoreWebView2.ExecuteScriptAsync(@"active.term.input('\r')");
+        await Expect("Idle");
+        tab.UpdateActivity("Working", false);
+        tab.UpdateActivity("Idle", false);
+        await Expect("Completed");
+        Activate(tab);
+        await Expect("Idle");
+        await RemoveAsync(tab);
+    }
+
+    async Task CheckFolderAsync()
+    {
+        var root = Directory.CreateTempSubdirectory("AgentDeck-");
+        var dialog = new NewSession([new Profile("Test", "Shell", root.FullName, "pwsh", [], "#FFFFFF")]) { Owner = this };
+        void Press(Key key) => dialog.Folder.RaiseEvent(new KeyEventArgs(Keyboard.PrimaryDevice,
+            PresentationSource.FromVisual(dialog), Environment.TickCount, key) { RoutedEvent = Keyboard.PreviewKeyDownEvent });
+        try
+        {
+            var first = root.CreateSubdirectory("working");
+            var second = root.CreateSubdirectory("working 中文");
+            dialog.Show();
+            dialog.Folder.Focus();
+            dialog.Folder.Text = "worki";
+            Press(Key.Tab);
+            for (int i = 0; i < 40 && dialog.Folder.Text == "worki"; i++) await Task.Delay(50);
+            if (dialog.Folder.Text != first.FullName + "\\") throw new Exception("Immediate Tab failed");
+            dialog.Folder.Text = Path.Combine(root.FullName, "WORKI");
+            for (int i = 0; i < 40 && !dialog.FolderPopup.IsOpen; i++) await Task.Delay(50);
+            if (!dialog.FolderPopup.IsOpen) throw new Exception("Missing directory suggestions");
+            Press(Key.Down);
+            Press(Key.Tab);
+            if (dialog.Folder.Text != second.FullName + "\\" || dialog.FolderPopup.IsOpen)
+                throw new Exception("Directory selection failed");
+        }
+        finally
+        {
+            dialog.Close();
+            root.Delete(true);
+        }
+    }
+
+    async Task CheckRestoreAsync()
+    {
+        var file = Path.Combine(Path.GetTempPath(), $"AgentDeck-{Guid.NewGuid()}.json");
+        var testStore = new SessionStore(file);
+        try
+        {
+            var p = new Profile("原名", "Shell", Environment.CurrentDirectory, "pwsh",
+                ["-NoProfile", "-Command", "Write-Host 'RESTORED'"], "#FFFFFF");
+            testStore.Save([new SessionTab(p with { Command = "missing-cli" }), new SessionTab(p),
+                new SessionTab(p) { Closing = true }]);
+            Restore(testStore);
+            if (manager.Tabs.Count != 2 || manager.Tabs.Any(t => t.Session != null)
+                || Browser.IsVisible || manager.Tabs[1].Profile.Name != p.Name)
+                throw new Exception("Restore started a process or lost a tab");
+
+            List.UpdateLayout();
+            var item = (System.Windows.Controls.ListBoxItem)List.ItemContainerGenerator.ContainerFromIndex(1);
+            var row = (FrameworkElement)item.Template.FindName("Row", item);
+            var menu = row.ContextMenu;
+            menu.PlacementTarget = row;
+            menu.IsOpen = true;
+            await System.Windows.Threading.Dispatcher.Yield();
+            var rename = (System.Windows.Controls.MenuItem)menu.Items[1];
+            _ = Dispatcher.InvokeAsync(() =>
+            {
+                var dialog = OwnedWindows.OfType<RenameDialog>().Single();
+                dialog.TitleBox.Text = "  測試工作階段  ";
+                dialog.DialogResult = true;
+            });
+            rename.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.MenuItem.ClickEvent));
+            menu.IsOpen = false;
+            testStore.Save(manager.Tabs);
+            var saved = testStore.Load();
+            if (saved[1].Name != "測試工作階段" || saved[0].Name != p.Name || manager.Tabs[1].Session != null)
+                throw new Exception("Rename changed the wrong tab or started a process");
+            menu.IsOpen = true;
+            await System.Windows.Threading.Dispatcher.Yield();
+            var restart = (System.Windows.Controls.MenuItem)menu.Items[0];
+            restart.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.MenuItem.ClickEvent));
+            menu.IsOpen = false;
+            var tab = manager.Tabs[1];
+            for (int i = 0; tab.Busy && i < 100; i++) await Task.Delay(50);
+            if (tab.Session == null || manager.Active != tab || manager.Tabs[0].Session != null)
+                throw new Exception("Restart targeted the wrong tab");
+            await tab.Session.Completion.WaitAsync(TimeSpan.FromSeconds(10));
+            if (tab.Session.ExitCode != 0 || !Browser.IsVisible) throw new Exception("Restore launch failed");
+            await RemoveAsync(tab);
+            await RemoveAsync(manager.Tabs[0]);
+            testStore.Save(manager.Tabs);
+            if (testStore.Load().Length != 0) throw new Exception("Removed tabs persisted");
+        }
+        finally { File.Delete(file); }
     }
 }
