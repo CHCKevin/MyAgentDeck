@@ -6,15 +6,33 @@
  <Grid.ColumnDefinitions><ColumnDefinition Width="250" MinWidth="190" MaxWidth="430"/><ColumnDefinition Width="4"/><ColumnDefinition/></Grid.ColumnDefinitions>
  <DockPanel Margin="14,18,14,14">
   <StackPanel DockPanel.Dock="Top">
-   <TextBlock FontWeight="SemiBold" FontSize="21" Margin="4,0,0,20"><Run Foreground="#64E1BC">&gt;_ </Run>AgentDeck</TextBlock>
+   <DockPanel Margin="4,0,0,20">
+    <Button DockPanel.Dock="Right" FontFamily="Segoe MDL2 Assets" Content="&#xE897;" Background="Transparent"
+            Foreground="#B2BDD2" Padding="6" AutomationProperties.Name="快捷鍵說明"
+            ToolTipService.ShowDuration="30000" ToolTipService.InitialShowDelay="150">
+     <Button.ToolTip>
+      <ToolTip Background="#1C2230" Foreground="#E6EBF5" BorderBrush="#363F55" Padding="14" FontFamily="Segoe UI, Microsoft JhengHei UI">
+       <TextBlock LineHeight="23"><Bold>快捷鍵</Bold><LineBreak/>Ctrl + N　新增工作階段<LineBreak/>Ctrl + W　關閉工作階段<LineBreak/>Alt + 1–9　切換工作階段<LineBreak/>Ctrl + Tab　下一個<LineBreak/>Ctrl + Shift + Tab　上一個<LineBreak/>Ctrl + Shift + C　複製選取文字<LineBreak/>Ctrl + Shift + V　貼上<LineBreak/><Run Foreground="#64E1BC">右鍵點選工作階段可重啟或重新命名</Run></TextBlock>
+      </ToolTip>
+     </Button.ToolTip>
+    </Button>
+    <TextBlock FontWeight="SemiBold" FontSize="21"><Run Foreground="#64E1BC">&gt;_ </Run>AgentDeck</TextBlock>
+   </DockPanel>
    <Button Name="NewButton" Content="＋  New CLI" Background="#64E1BC" Foreground="#0A2D26" FontWeight="SemiBold" IsEnabled="False" Click="NewClick" Padding="10"/>
    <TextBlock Foreground="#93A0B9" FontSize="12" Margin="4,24,0,10" Text="{Binding Tabs.Count,StringFormat='SESSIONS    {0}'}"/>
   </StackPanel>
-  <TextBlock DockPanel.Dock="Bottom" Foreground="#93A0B9" FontSize="12" Margin="4,12,0,0" LineHeight="21">Ctrl + N　新增　 Ctrl + W　關閉<LineBreak/>Alt + 1–9　切換工作階段</TextBlock>
   <ListBox Name="List" ItemsSource="{Binding Tabs}" SelectedItem="{Binding Active}" Background="Transparent" BorderThickness="0" ScrollViewer.HorizontalScrollBarVisibility="Disabled" SelectionChanged="Selected">
    <ListBox.ItemContainerStyle><Style TargetType="ListBoxItem">
     <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ListBoxItem">
-     <Border Name="Row" Padding="10" Background="Transparent" CornerRadius="7" Margin="0,2"><ContentPresenter/></Border>
+     <Border Name="Row" Padding="10" Background="Transparent" CornerRadius="7" Margin="0,2">
+      <Border.ContextMenu>
+       <ContextMenu DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}">
+        <MenuItem Header="Restart" Click="RestartClick"/>
+        <MenuItem Header="Rename" Click="RenameClick"/>
+       </ContextMenu>
+      </Border.ContextMenu>
+      <ContentPresenter/>
+     </Border>
      <ControlTemplate.Triggers>
       <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Row" Property="Background" Value="#1C2230"/></Trigger>
       <Trigger Property="IsSelected" Value="True"><Setter TargetName="Row" Property="Background" Value="#283247"/></Trigger>
@@ -27,7 +45,7 @@
      <StackPanel>
       <TextBlock Text="{Binding Profile.Name}" Foreground="White" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
       <TextBlock Text="{Binding Profile.WorkingDir}" Foreground="#A5B0C6" FontSize="12" Margin="0,4" TextTrimming="CharacterEllipsis"/>
-      <TextBlock FontSize="12" Foreground="#ABB6CA"><Run Foreground="{Binding Profile.BadgeColor}" Text="{Binding Profile.CliType,Mode=OneWay}"/>  ·  <Run Text="{Binding Status,Mode=OneWay}"/></TextBlock>
+      <TextBlock FontSize="12" Foreground="#ABB6CA" ToolTip="依終端機畫面與輸入推估，請切換至工作階段確認"><Run Foreground="{Binding Profile.BadgeColor}" Text="{Binding Profile.CliType,Mode=OneWay}"/>  ·  <Run Foreground="{Binding StatusColor}" Text="{Binding Status,Mode=OneWay}"/></TextBlock>
      </StackPanel>
     </DockPanel>
    </DataTemplate></ListBox.ItemTemplate>
@@ -37,10 +55,10 @@
  <DockPanel Grid.Column="2" Background="#0D1117">
   <DockPanel DockPanel.Dock="Top" Background="#111620" LastChildFill="True">
    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Margin="8,14">
-    <Button Click="RestartClick" Content="Restart"/><Button Click="CloseActive" Content="×" Background="Transparent"/>
+    <Button Click="CloseActive" Content="×" Background="Transparent"/>
    </StackPanel>
    <StackPanel Margin="16,10">
-    <TextBlock FontWeight="SemiBold"><Run Foreground="{Binding Active.Profile.BadgeColor}">●  </Run><Run Text="{Binding Active.Profile.Name,Mode=OneWay}"/></TextBlock>
+    <TextBlock FontWeight="SemiBold" ToolTip="{Binding Active.Status}"><Run Foreground="{Binding Active.StatusColor}">●  </Run><Run Text="{Binding Active.Profile.Name,Mode=OneWay}"/></TextBlock>
     <TextBlock Text="{Binding Active.Profile.WorkingDir}" Foreground="#93A0B9" TextTrimming="CharacterEllipsis" ToolTip="{Binding Active.Profile.WorkingDir}" FontSize="12"/>
    </StackPanel>
   </DockPanel>

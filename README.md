@@ -17,6 +17,22 @@ dotnet run --project src/AgentDeck
 
 首次啟動會建立 `%LOCALAPPDATA%\AgentDeck\profiles.json`。每次開啟新增對話框時重讀設定。預設檔位於 [profiles.default.json](src/AgentDeck/profiles.default.json)。啟動前請確認指令與目錄可信。
 
+在「工作目錄」輸入 `D:\worki`，或使用預設 Profile 時直接輸入 `worki`，即可看到符合的本機資料夾。按 ↑／↓ 選取，再按 Tab 或 Enter 補完，也可直接點選。補完後可繼續輸入下一層。Esc 收起清單，沒有符合項目時 Tab 會移到下一欄。
+
+### 工作階段狀態
+
+程式執行期間，側邊欄依送出的 Enter、終端機底部文字與游標所在行推估狀態。Working 表示已送出輸入或畫面出現處理中提示，Waiting 表示偵測到確認選項，Idle 表示回到輸入提示。背景工作從 Working 回到提示時顯示 Completed，切回該列後改為 Idle。Completed 不代表任務成功，長時間沒有輸出也不會直接判定完成。
+
+目前未串接原生 Hooks。CLI 版本、語言、畫面排版和一般文字都可能影響辨識。無法判斷時可能顯示「狀態未明」或保留 Working。請切回該頁籤確認。程序退出仍會顯示 Exited 與退出碼。
+
+### 還原工作階段
+
+在左側工作階段按右鍵，選 **Rename** 修改顯示名稱，或選 **Restart** 啟動或重新啟動該列。改名不會影響其他頁籤或預設 Profile。滑鼠移到 AgentDeck 右方的說明圖示可查看快捷鍵。
+
+正常關閉主視窗時，仍在清單中的工作階段會依序儲存到 `%LOCALAPPDATA%\AgentDeck\sessions.json`。下次啟動只還原清單，點選「未啟動」的頁籤不會執行指令。選 Restart 會建立新程序，先前的終端機輸出及 CLI 對話不會還原。
+
+紀錄包含名稱、工作目錄、指令及參數，使用本機純文字 JSON 儲存。請避免在參數中放入密碼或金鑰。要移除紀錄，請先關閉該頁籤，再正常關閉主視窗。
+
 | 操作 | 快捷鍵 |
 |---|---|
 | 新增、關閉 | Ctrl + N、Ctrl + W |

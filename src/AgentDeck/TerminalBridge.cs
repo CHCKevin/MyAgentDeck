@@ -70,10 +70,15 @@ sealed class TerminalBridge(WebView2 browser, SessionManager manager, Action<str
             if (m.Type == "ready") { ready.TrySetResult(); return; }
             var key = new SessionKey(m.Id, m.Generation);
             var tab = manager.Find(key);
-            if (tab == null) return;
+            if (tab?.Session == null) return;
             if (m.Type == "ack")
             {
                 if (pending.TryGetValue((key, m.Sequence), out var ack)) ack.TrySetResult();
+                return;
+            }
+            if (m.Type == "activity")
+            {
+                tab.UpdateActivity(m.Data, tab == manager.Active);
                 return;
             }
             if (tab != manager.Active) return;
