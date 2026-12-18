@@ -1,0 +1,53 @@
+<Window x:Class="AgentDeck.MainWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+ xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:web="clr-namespace:Microsoft.Web.WebView2.Wpf;assembly=Microsoft.Web.WebView2.Wpf"
+ Title="AgentDeck" Width="1220" Height="780" MinWidth="740" MinHeight="440" WindowStartupLocation="CenterScreen"
+ Loaded="LoadedWindow" Closing="ClosingWindow" PreviewKeyDown="Shortcut">
+<Grid>
+ <Grid.ColumnDefinitions><ColumnDefinition Width="250" MinWidth="190" MaxWidth="430"/><ColumnDefinition Width="4"/><ColumnDefinition/></Grid.ColumnDefinitions>
+ <DockPanel Margin="14,18,14,14">
+  <StackPanel DockPanel.Dock="Top">
+   <TextBlock FontWeight="SemiBold" FontSize="21" Margin="4,0,0,20"><Run Foreground="#64E1BC">&gt;_ </Run>AgentDeck</TextBlock>
+   <Button Name="NewButton" Content="＋  New CLI" Background="#64E1BC" Foreground="#0A2D26" FontWeight="SemiBold" IsEnabled="False" Click="NewClick" Padding="10"/>
+   <TextBlock Foreground="#93A0B9" FontSize="12" Margin="4,24,0,10" Text="{Binding Tabs.Count,StringFormat='SESSIONS    {0}'}"/>
+  </StackPanel>
+  <TextBlock DockPanel.Dock="Bottom" Foreground="#93A0B9" FontSize="12" Margin="4,12,0,0" LineHeight="21">Ctrl + N　新增　 Ctrl + W　關閉<LineBreak/>Alt + 1–9　切換工作階段</TextBlock>
+  <ListBox Name="List" ItemsSource="{Binding Tabs}" SelectedItem="{Binding Active}" Background="Transparent" BorderThickness="0" ScrollViewer.HorizontalScrollBarVisibility="Disabled" SelectionChanged="Selected">
+   <ListBox.ItemContainerStyle><Style TargetType="ListBoxItem">
+    <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ListBoxItem">
+     <Border Name="Row" Padding="10" Background="Transparent" CornerRadius="7" Margin="0,2"><ContentPresenter/></Border>
+     <ControlTemplate.Triggers>
+      <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Row" Property="Background" Value="#1C2230"/></Trigger>
+      <Trigger Property="IsSelected" Value="True"><Setter TargetName="Row" Property="Background" Value="#283247"/></Trigger>
+     </ControlTemplate.Triggers>
+    </ControlTemplate></Setter.Value></Setter>
+   </Style></ListBox.ItemContainerStyle>
+   <ListBox.ItemTemplate><DataTemplate>
+    <DockPanel>
+     <Button DockPanel.Dock="Right" Content="×" Click="CloseTab" Background="Transparent" Padding="6" Foreground="#B2BDD2"/>
+     <StackPanel>
+      <TextBlock Text="{Binding Profile.Name}" Foreground="White" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+      <TextBlock Text="{Binding Profile.WorkingDir}" Foreground="#A5B0C6" FontSize="12" Margin="0,4" TextTrimming="CharacterEllipsis"/>
+      <TextBlock FontSize="12" Foreground="#ABB6CA"><Run Foreground="{Binding Profile.BadgeColor}" Text="{Binding Profile.CliType,Mode=OneWay}"/>  ·  <Run Text="{Binding Status,Mode=OneWay}"/></TextBlock>
+     </StackPanel>
+    </DockPanel>
+   </DataTemplate></ListBox.ItemTemplate>
+  </ListBox>
+ </DockPanel>
+ <GridSplitter Grid.Column="1" Background="#252B39" HorizontalAlignment="Stretch"/>
+ <DockPanel Grid.Column="2" Background="#0D1117">
+  <DockPanel DockPanel.Dock="Top" Background="#111620" LastChildFill="True">
+   <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Margin="8,14">
+    <Button Click="RestartClick" Content="Restart"/><Button Click="CloseActive" Content="×" Background="Transparent"/>
+   </StackPanel>
+   <StackPanel Margin="16,10">
+    <TextBlock FontWeight="SemiBold"><Run Foreground="{Binding Active.Profile.BadgeColor}">●  </Run><Run Text="{Binding Active.Profile.Name,Mode=OneWay}"/></TextBlock>
+    <TextBlock Text="{Binding Active.Profile.WorkingDir}" Foreground="#93A0B9" TextTrimming="CharacterEllipsis" ToolTip="{Binding Active.Profile.WorkingDir}" FontSize="12"/>
+   </StackPanel>
+  </DockPanel>
+  <Grid>
+   <TextBlock Name="Empty" Text="正在載入終端機…" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="#A5B0C6"/>
+   <web:WebView2 Name="Browser" Visibility="Hidden"/>
+  </Grid>
+ </DockPanel>
+</Grid>
+</Window>

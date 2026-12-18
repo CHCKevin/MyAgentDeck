@@ -1,0 +1,114 @@
+namespace AgentDeck.Core;
+
+public enum SessionState { Created, Starting, Running, Stopping, Exited, Failed }
+
+public sealed class TerminalSession(Launch launch, Func<OutputBatch, CancellationToken, Task> send)
+    : IAsyncDisposable
+{
+    readonly SemaphoreSlim gate = new(1);
+    readonly CancellationTokenSource lifetime = new();
+    CancellationTokenSource? output;
+    PtyProcess? current;
+    Task completion = Task.CompletedTask;
+    volatile SessionState state;
+    public SessionState State => state;
+    public SessionKey Key { get; private set; } = new(Guid.NewGuid(), 0);
+    public Task Completion => completion;
+    public int? ExitCode { get; private set; }
+    readonly SemaphoreSlim input = new(1);
+
+    public async Task WriteAsync(SessionKey key, string text, CancellationToken ct = default)
+    {
+        await input.WaitAsync(ct);
+        try
+        {
+            var process = current;
+            if (state == SessionState.Running && process != null && !process.Exit.IsCompleted && Key == key)
+            {
+                try { await process.WriteAsync(text, ct); }
+                catch (Exception error) when (ClosedDuringIo(process, error)) { }
+            }
+        }
+        finally { input.Release(); }
+    }
+
+    public void Resize(SessionKey key, int cols, int rows)
+    {
+        var process = current;
+        if (state != SessionState.Running || Key != key || process == null || process.Exit.IsCompleted) return;
+        try { process.Resize(cols, rows); }
+        catch (Exception error) when (ClosedDuringIo(process, error)) { }
+    }
+
+    bool ClosedDuringIo(PtyProcess process, Exception error)
+    {
+        // A delayed resize or input can arrive while the last batch awaits its ACK.
+        return (process.Exit.IsCompleted || state != SessionState.Running || current != process)
+            && error is IOException or ObjectDisposedException or System.ComponentModel.Win32Exception;
+    }
+
+    public async Task RestartAsync()
+    {
+        if (!await gate.WaitAsync(0)) return;
+        try
+        {
+            lifetime.Token.ThrowIfCancellationRequested();
+            await StopAsync();
+            Key = Key with { Generation = Key.Generation + 1 };
+            ExitCode = null;
+            state = SessionState.Starting;
+            current = await PtyProcess.StartAsync(launch, lifetime.Token);
+            output = new();
+            state = SessionState.Running;
+            completion = ObserveAsync(current, Key, output.Token);
+        }
+        catch
+        {
+            state = lifetime.IsCancellationRequested ? SessionState.Exited : SessionState.Failed;
+            throw;
+        }
+        finally { gate.Release(); }
+    }
+
+    async Task ObserveAsync(PtyProcess process, SessionKey key, CancellationToken ct)
+    {
+        var pump = TerminalOutputPump.RunAsync(process.Output, key, send, ct, process.Exit);
+        try
+        {
+            var first = await Task.WhenAny(process.Exit, pump);
+            if (first == pump) await pump;
+            ExitCode = await process.Exit;
+            await process.DisposeAsync();
+            await pump;
+            state = SessionState.Exited;
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { }
+        catch
+        {
+            state = SessionState.Failed;
+            throw;
+        }
+        finally { await process.DisposeAsync(); }
+    }
+
+    async Task StopAsync()
+    {
+        if (current == null) return;
+        state = SessionState.Stopping;
+        output!.Cancel();
+        await current.DisposeAsync();
+        try { await completion; }
+        catch when (completion.IsFaulted) { /* Completion exposes the original error. */ }
+        output.Dispose();
+        current = null;
+        state = SessionState.Exited;
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        lifetime.Cancel();
+        await gate.WaitAsync();
+        try { await StopAsync(); }
+        finally { gate.Release(); }
+    }
+}
