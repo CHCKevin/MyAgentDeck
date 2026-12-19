@@ -1,10 +1,16 @@
 # AgentDeck 開發交接
 
-2026-12-19 · 分支 `feature/phase-2a-architecture` · 規格基準 `b5f4343`。先讀 [AGENTS.md](AGENTS.md)、[架構](docs/architecture.md)、[核准規格](docs/superpowers/specs/2026-12-19-phase-2a-hook-activity-design.md) 與 [實作計畫](docs/superpowers/plans/2026-12-19-phase-2a-hooks.md)。
+2026-12-19 · 分支 `feature/phase-2b-notifications`，從 Phase 2A 的 `4117b41` 分出。建立時本機 develop 尚未包含 2A。先讀 [AGENTS.md](AGENTS.md)、[架構](docs/architecture.md) 與 [Phase 2B 設計規格](docs/superpowers/specs/2026-12-19-phase-2b-notifications-design.md)。
 
-使用者已核准規格並要求連續開發，每完成一段更新本檔。接手時執行 `git status -sb` 與 `git diff`，保留工作區未提交的成果。不得加入 .superpowers/、使用者設定及憑證。未要求推送或合併。修改實際 CLI 設定前仍須取得同意。
+## 目前接手點：Phase 2B 文件審閱
 
-## 進度（由上而下，最後一筆為接手點）
+三項設計決策已確認，六個交付階段與 B01–B10 驗收案例已寫入規格。使用者審閱文件後，使用 superpowers:writing-plans 撰寫實作計畫。尚未改動程式或加入 Windows App SDK。首項技術驗證為未封裝 WPF 的通知啟動分流，不得讓點擊開第二個主視窗或讓 Hook 轉接程序初始化通知。
+
+每完成一段更新本檔。接手時執行 `git status -sb` 與 `git diff`，保留工作區未提交的成果。不得加入 .superpowers/、使用者設定及憑證。未要求推送或合併。修改實際 CLI 設定前仍須取得同意。
+
+## Phase 2A 歷史紀錄
+
+[2A 規格](docs/superpowers/specs/2026-12-19-phase-2a-hook-activity-design.md) · [2A 實作計畫](docs/superpowers/plans/2026-12-19-phase-2a-hooks.md)
 
 - 計畫已建立。下一步為 2A-1，核對三款 CLI 的版本與設定能力。
 - 2A-1　已查版本和 --help，見 docs/phase-2a-capabilities.md。真實互動未測。下一步核心狀態測試。
@@ -19,7 +25,7 @@
 
 2026-12-19 · 使用者回報 Phase 2A 測試 OK，同意保留此階段成果並繼續。程式基準為 `2bc23cd`。回報未逐項列出 CLI 或案例，下方驗收表保留各項證據與可補測的情境。
 
-下一步依 brainstorming 流程確認 Phase 2B 的 Windows 通知觸發條件，特別是等待介入、失敗、背景完成與推估事件的區別。尚未核准 2B 設計，尚未修改通知行為。側邊欄分群保留到 2C。
+側邊欄分群保留到 2C。
 
 先核對 `git log -3 --oneline`、[版本與能力](docs/phase-2a-capabilities.md) 和規格第 8 節。已核准的範圍內可繼續驗證，新增設計仍須依 AGENTS.md 討論。本次沒有修改使用者的 Claude、Codex 或 Antigravity 設定，也沒有發送付費任務。
 
