@@ -5,7 +5,7 @@
 | 範圍 | 進度 | 閱讀重點 |
 |---|---|---|
 | Phase 1 與 PR #2 | 已實作 | 終端機、工作階段、目錄補完與畫面推估 |
-| [Phase 2A 設計規格](superpowers/specs/2026-12-19-phase-2a-hook-activity-design.md) | 規格已核准，已實作原型，待真實任務驗收 | 三款 CLI 的原生事件、備援、模組與驗收 |
+| [Phase 2A 設計規格](superpowers/specs/2026-12-19-phase-2a-hook-activity-design.md) | 使用者回報測試通過，程式基準為 `2bc23cd` | 各情境的驗證範圍見[交接紀錄](../handoff.md) |
 | Phase 2B、2C | 後續規劃 | Windows 通知、側邊欄分群。2A 保留目前頁籤順序 |
 
 歷史資料見 [Phase 1 規格](ref/20261218_agentdeck_phase_1_specification.md) 與 [初期架構評估](ref/20261218_agentdeck_phase_1_architecture_review.md)。建置及測試方式見 [README](../README.md)。
