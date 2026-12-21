@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.IO;
+using System.Reflection;
 using System.Windows;
 using System.Windows.Input;
 using AgentDeck.Core;
@@ -20,6 +21,8 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        var version = typeof(MainWindow).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion;
+        VersionLabel.Text = version is null or "dev" ? "dev" : "v" + version;
         DataContext = manager;
         bridge = new(Browser, manager, Handle, Error);
         hooks = new(manager, Dispatcher, smoke);
@@ -37,7 +40,7 @@ public partial class MainWindow : Window
             if (!smoke)
             {
                 try { ProfileStore.Load(); }
-                catch (Exception ex) { MessageBox.Show(this, ex.Message, "請修正 profiles.json 後重新新增"); }
+                catch (Exception ex) { ErrorDialog.ShowError(this, ex.Message, "請修正 profiles.json 後重新新增"); }
                 try
                 {
                     Restore(store);
@@ -45,7 +48,7 @@ public partial class MainWindow : Window
                 }
                 catch (Exception ex)
                 {
-                    MessageBox.Show(this, ex.Message, "無法讀取 sessions.json，本次不會覆寫紀錄");
+                    ErrorDialog.ShowError(this, ex.Message, "無法讀取 sessions.json，本次不會覆寫紀錄");
                 }
             }
             NewButton.IsEnabled = true;
@@ -70,11 +73,15 @@ public partial class MainWindow : Window
         if (stopping) return;
         if (smoke) { report = message; Close(); return; }
         Empty.Text = "終端機發生錯誤，請重新啟動 AgentDeck";
-        MessageBox.Show(this, message, "AgentDeck");
+        ErrorDialog.ShowError(this, message, "AgentDeck");
     }
 
     void NewClick(object sender, RoutedEventArgs e) => Handle("new", 0);
-    void CloseActive(object sender, RoutedEventArgs e) => Handle("close", 0);
+    void RefreshDetails(object sender, System.Windows.Controls.ToolTipEventArgs e)
+    {
+        if (sender is FrameworkElement { DataContext: SessionTab tab } row)
+            row.SetCurrentValue(ToolTipProperty, tab.Details);
+    }
     async void RestartClick(object sender, RoutedEventArgs e)
     {
         if (((FrameworkElement)sender).DataContext is not SessionTab tab || tab.Closing) return;
@@ -85,7 +92,7 @@ public partial class MainWindow : Window
     void RenameClick(object sender, RoutedEventArgs e)
     {
         if (((FrameworkElement)sender).DataContext is not SessionTab tab || tab.Closing) return;
-        var dialog = new RenameDialog(tab.Profile.Name) { Owner = this };
+        var dialog = new RenameDialog(tab.Profile.CustomName) { Owner = this };
         if (dialog.ShowDialog() == true) tab.Rename(dialog.TitleBox.Text);
     }
 
@@ -148,7 +155,7 @@ public partial class MainWindow : Window
             if (tab.Session != null) hooks.Revoke(tab.Session.Key);
             tab.Status = "Failed";
             if (smoke) throw;
-            if (!tab.Closing && !stopping) MessageBox.Show(this, ex.Message, "無法啟動 " + tab.Profile.Name);
+            if (!tab.Closing && !stopping) ErrorDialog.ShowError(this, ex.Message, "無法啟動 " + tab.Profile.Name);
         }
         finally
         {
@@ -217,7 +224,7 @@ public partial class MainWindow : Window
                     break;
             }
         }
-        catch (Exception ex) { MessageBox.Show(this, ex.Message, "AgentDeck"); }
+        catch (Exception ex) { ErrorDialog.ShowError(this, ex.Message, "AgentDeck"); }
     }
 
     void Shortcut(object sender, KeyEventArgs e)
@@ -254,7 +261,7 @@ public partial class MainWindow : Window
         if (canSave)
         {
             try { store.Save(manager.Tabs); }
-            catch (Exception ex) { MessageBox.Show(this, ex.Message, "無法儲存工作階段"); }
+            catch (Exception ex) { ErrorDialog.ShowError(this, ex.Message, "無法儲存工作階段"); }
         }
         try { await Task.WhenAll(manager.Tabs.Select(t => t.Session).OfType<TerminalSession>().Select(s => s.DisposeAsync().AsTask())); }
         catch (Exception ex) { report = ex.ToString(); }
@@ -286,6 +293,11 @@ public partial class MainWindow : Window
 
     async Task SmokeAsync()
     {
+        var exe = Path.Combine(AppContext.BaseDirectory, "AgentDeck.exe");
+        var product = System.Diagnostics.FileVersionInfo.GetVersionInfo(exe).ProductVersion;
+        if (VersionLabel.Text != (product == "dev" ? "dev" : "v" + product) || !VersionLabel.IsVisible)
+            throw new Exception("Sidebar version differs from executable");
+        CheckSessionTitles();
         var settings = SettingsDialog();
         settings.NotificationPage.IsSelected = true;
         settings.EnabledBox.IsChecked = false;
@@ -294,9 +306,19 @@ public partial class MainWindow : Window
             throw new Exception("Notification preferences not applied");
         settings.EnabledBox.IsChecked = true;
         settings.EnabledBox.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
-        settings.NotificationPage.IsSelected = false;
+        settings.HooksPage.IsSelected = true;
         settings.Show();
+        settings.UpdateLayout();
         settings.Cli.SelectedIndex = 1;
+        settings.Cli.IsDropDownOpen = true;
+        await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+        var choices = (System.Windows.Controls.Primitives.Popup)settings.Cli.Template.FindName("PART_Popup", settings.Cli);
+        if (choices.Child is not FrameworkElement { ActualWidth: > 0 })
+            throw new Exception("CLI dropdown did not render");
+        settings.Cli.IsDropDownOpen = false;
+        if (settings.Confirm.Template.FindName("Box", settings.Confirm) is not System.Windows.Controls.Border box ||
+            box.Background.ToString() != "#FF222938")
+            throw new Exception("Disabled apply button lost dark theme");
         if (settings.Confirm.IsEnabled || !settings.Scope.Text.Contains("smoke-Codex.json"))
             throw new Exception("Hook settings isolation failed");
         settings.Close();
@@ -342,6 +364,31 @@ public partial class MainWindow : Window
             "[...sessions.values()].map(s=>[s.generation,s===active,s.term.buffer.active.getLine(0)?.translateToString()])"));
     }
 
+    static void CheckSessionTitles()
+    {
+        var p = new Profile("Codex CLI", "Codex", @"D:\working\Utility\", "codex", [], "#59DBAD");
+        var tab = new SessionTab(p);
+        if (tab.Title != "Utility" || new SessionTab(p with { Name = "Review" }).Title != "Review")
+            throw new Exception("Legacy session naming failed");
+        var dir = Directory.CreateTempSubdirectory();
+        try
+        {
+            var store = new SessionStore(Path.Combine(dir.FullName, "sessions.json"));
+            tab.Rename("  Codex CLI  ");
+            store.Save([tab]);
+            tab = new SessionTab(store.Load().Single());
+            if (tab.Title != "Codex CLI") throw new Exception("Explicit label lost");
+            tab.Rename("   ");
+            store.Save([tab]);
+            tab = new SessionTab(store.Load().Single());
+            if (tab.Title != "Utility" || !tab.Details.StartsWith("Codex (Utility)\n" + p.WorkingDir)
+                || tab.Profile.Name.Contains("Utility")) throw new Exception("Name reset or privacy failed");
+            if (new SessionTab(p with { WorkingDir = @"D:\" }).Title != "D:")
+                throw new Exception("Root directory title failed");
+        }
+        finally { dir.Delete(true); }
+    }
+
     void CheckGrouping()
     {
         var profile = new Profile("同名", "Shell", Environment.CurrentDirectory, "pwsh", [], "#FFFFFF");
@@ -356,7 +403,22 @@ public partial class MainWindow : Window
                 throw new Exception("Wrong grouping order");
         }
         Order(2, 3, 1, 4);
+        var column = ((System.Windows.Controls.Grid)Content).ColumnDefinitions[0];
+        var width = column.Width;
+        column.Width = new GridLength(column.MinWidth);
+        tabs[0].Rename("MyAgentDeck-Very-Long-Project-Name");
         List.UpdateLayout();
+        var row = (System.Windows.Controls.ListBoxItem)List.ItemContainerGenerator.ContainerFromItem(tabs[0]);
+        var border = (System.Windows.Controls.Border)row.Template.FindName("Row", row);
+        var presenter = (System.Windows.Controls.ContentPresenter)border.Child;
+        var template = (System.Windows.DataTemplate)List.FindResource(new DataTemplateKey(typeof(SessionTab)));
+        var title = (System.Windows.Controls.TextBlock)template.FindName("SessionTitle", presenter);
+        var status = (System.Windows.Controls.TextBlock)template.FindName("SessionStatus", presenter);
+        var line = string.Concat(status.Inlines.OfType<System.Windows.Documents.Run>().Select(run => run.Text));
+        if (title.Text != tabs[0].Title || title.ActualWidth <= 0 || line != "Shell · Working"
+            || status.ActualWidth <= 0 || status.ActualHeight > 22)
+            throw new Exception($"Compact session layout failed: '{title.Text}' {title.ActualWidth}, '{line}' {status.ActualWidth}x{status.ActualHeight}");
+        column.Width = width;
         var header = (System.Windows.Controls.ListBoxItem)List.ItemContainerGenerator.ContainerFromIndex(0);
         var button = (System.Windows.Controls.Button)System.Windows.Media.VisualTreeHelper.GetChild(header, 0);
         button.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Button.ClickEvent));
@@ -517,6 +579,8 @@ public partial class MainWindow : Window
             _ = Dispatcher.InvokeAsync(() =>
             {
                 var dialog = OwnedWindows.OfType<RenameDialog>().Single();
+                dialog.TitleBox.Text = " ";
+                if (!dialog.Save.IsEnabled) { dialog.DialogResult = false; return; }
                 dialog.TitleBox.Text = "  測試工作階段  ";
                 dialog.DialogResult = true;
             });

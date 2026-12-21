@@ -6,7 +6,9 @@ namespace AgentDeck;
 
 public partial class SessionTab(Profile initialProfile) : ObservableObject
 {
-    [ObservableProperty] Profile profile = initialProfile;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(Title), nameof(Details))]
+    Profile profile = initialProfile;
+    public string Title => Profile.CustomName.Length == 0 ? Profile.DirectoryLabel : Profile.CustomName;
     [ObservableProperty] int number;
     public TerminalSession? Session { get; set; }
     public bool Busy, Closing;
@@ -30,11 +32,12 @@ public partial class SessionTab(Profile initialProfile) : ObservableObject
         get
         {
             var s = Activity.Current;
-            if (Status != s.State) return Status;
+            var heading = $"{Profile.CliType} ({Title})\n{Profile.WorkingDir}\n";
+            if (Status != s.State && !(Status == "狀態未明" && s.State == "Unknown")) return heading + Status;
             var timing = s.Started is { } start
                 ? $"\n開始 {start:HH:mm:ss}　經過 {((s.Ended ?? DateTimeOffset.Now) - start):g}" : "";
-            var source = s.Estimated ? "終端機推估" : Profile.CliType + " Hook";
-            return $"{DisplayStatus}　{source}\n{s.Source} · {s.Updated:HH:mm:ss}{timing}";
+            var source = s.Estimated ? "終端機推估" : s.State == "Unknown" ? "" : Profile.CliType + " Hook";
+            return $"{heading}{DisplayStatus}　{source}\n{s.Source} · {s.Updated:HH:mm:ss}{timing}";
         }
     }
 
@@ -55,10 +58,7 @@ public partial class SessionTab(Profile initialProfile) : ObservableObject
         RefreshActivity();
     }
 
-    public void Rename(string name)
-    {
-        if (!string.IsNullOrWhiteSpace(name)) Profile = Profile with { Name = name.Trim() };
-    }
+    public void Rename(string name) => Profile = Profile.WithLabel(name);
 }
 
 public partial class SessionManager : ObservableObject

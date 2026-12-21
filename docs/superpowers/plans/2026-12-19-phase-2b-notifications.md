@@ -10,7 +10,7 @@
 
 ---
 
-基準 `c4ddaa1`。[設計規格](../specs/2026-12-19-phase-2b-notifications-design.md) B01–B10。每段完成後更新 [handoff.md](../../../handoff.md)。測試路徑以方案根目錄為準。
+基準 `c4ddaa1`。[設計規格](../specs/2026-12-19-phase-2b-notifications-design.md) B01–B10。每段完成後更新 本機 `handoff.md`。測試路徑以方案根目錄為準。
 
 ### 1. 未封裝 Windows PoC（B05、B08、B09）
 

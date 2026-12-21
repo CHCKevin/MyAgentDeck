@@ -85,7 +85,7 @@ public partial class HookSettingsDialog : Window
             vm.Enable(on);
             Refresh(this, new RoutedEventArgs());
         }
-        catch (Exception ex) { MessageBox.Show(this, ex.Message, "無法變更狀態"); }
+        catch (Exception ex) { ErrorDialog.ShowError(this, ex.Message, "無法變更狀態"); }
     }
 
     void Install(object sender, RoutedEventArgs e) => ShowPreview(true);

@@ -12,8 +12,5 @@ public partial class RenameDialog : Window
         Loaded += (_, _) => TitleBox.Focus();
     }
 
-    void NameChanged(object sender, RoutedEventArgs e) =>
-        Save.IsEnabled = !string.IsNullOrWhiteSpace(TitleBox.Text);
-
     void Confirm(object sender, RoutedEventArgs e) => DialogResult = true;
 }

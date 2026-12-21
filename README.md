@@ -1,9 +1,24 @@
 # MyAgentDeck
 多 AI CLI 統一管理桌面工具
 
-## Phase 2C 桌面原型
+## AgentDeck 桌面原型
 
 [修訂規格](docs/ref/20261218_agentdeck_phase_1_specification.md) · [原始架構評估](docs/ref/20261218_agentdeck_phase_1_architecture_review.md)
+
+### 本機交付版本
+
+使用 PowerShell 7.2 以上在專案根目錄執行下列其中一個指令。第一次交付測試版以 `version` 為代號，後續依功能更換代號。
+
+```powershell
+pwsh -File scripts/Build-AgentDeck.ps1 -TestCode version
+pwsh -File scripts/Build-AgentDeck.ps1 -Release
+```
+
+測試版例如 `v26355.01-test`，執行檔位於 `src/AgentDeck/bin/test-version/26355.01/AgentDeck.exe`。同日下一次若交付正式版，則為 `v26355.02`，位於 `src/AgentDeck/bin/Release/26355.02/AgentDeck.exe`。請保留整個版本目錄，執行時需要其中的相依檔案。
+
+側欄底部顯示版本號。Windows 檔案內容的產品版本省略 v，檔案版本使用數字，例如 `26.355.1.0`。一般編譯顯示 `dev`，不取號。取號測試可用 `pwsh -File tests/version.Tests.ps1`，測試不讀寫正式紀錄。
+
+同一台電腦、同一 Windows 帳戶的各分支共用 `%LOCALAPPDATA%\AgentDeck\version.json`。台灣日期換日後從 01 開始。若另一個交付正在執行，請等它完成再試；若紀錄損毀、日期倒退或目錄已存在，請先核對現有版本，避免重複使用版號。
 
 ### 啟動桌面程式
 
@@ -18,6 +33,12 @@ dotnet run --project src/AgentDeck
 首次啟動會建立 `%LOCALAPPDATA%\AgentDeck\profiles.json`。每次開啟新增對話框時重讀設定。預設檔位於 [profiles.default.json](src/AgentDeck/profiles.default.json)。啟動前請確認指令與目錄可信。
 
 在「工作目錄」輸入 `D:\worki`，或使用預設 Profile 時直接輸入 `worki`，即可看到符合的本機資料夾。按 ↑／↓ 選取，再按 Tab 或 Enter 補完，也可直接點選。補完後可繼續輸入下一層。Esc 收起清單，沒有符合項目時 Tab 會移到下一欄。
+
+### 深色介面與工作階段名稱
+
+側欄第一行顯示編號與專案名稱，例如工作目錄為 `D:\working\Utility\` 時顯示 **Utility**。新增時可填入自訂名稱，或按右鍵選 Rename 改為 **Review**。清空名稱或只填空格後儲存，即可恢復目錄名稱。此選擇會隨工作階段保存。
+
+第二行分色顯示 CLI 與狀態，例如 **Codex · Working**。將滑鼠移到該列可查看完整名稱、工作目錄與可用的來源和時間。使用側欄的 × 或 Ctrl + W 關閉工作階段。
 
 ### 工作階段狀態
 
@@ -48,7 +69,7 @@ Alt + 1–9 或點通知可展開並定位目標。Ctrl + Tab 與 Ctrl + Shift +
 - 套用會保留上一版備份（同目錄的 .agentdeck-backup 及相關標記）。備份和預覽可能含原有敏感設定，請勿分享。停用會撤銷接收資格，移除與還原則須另行確認。
 - Connected 表示已收到事件。個別事件仍可能不支援。若本機 HTTP 被阻擋，請查看診斷；不需要開放外部網路或停用防護。
 
-[架構與驗證範圍](docs/architecture.md) · [各 CLI 能力](docs/phase-2a-capabilities.md) · [交接](handoff.md)
+[架構與驗證範圍](docs/architecture.md) · [各 CLI 能力](docs/phase-2a-capabilities.md)
 
 ### 還原工作階段
 

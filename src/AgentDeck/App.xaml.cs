@@ -1,6 +1,23 @@
+using System.Runtime.InteropServices;
+using System.Windows;
+using System.Windows.Interop;
+
 namespace AgentDeck;
 
-public partial class App : System.Windows.Application { }
+public partial class App : Application
+{
+    [DllImport("dwmapi.dll")]
+    static extern int DwmSetWindowAttribute(IntPtr hwnd, int attribute, ref int value, int size);
+
+    void DarkCaption(object sender, EventArgs e)
+    {
+        if (SystemParameters.HighContrast) return;
+        const int UseImmersiveDarkMode = 20;
+        int enabled = 1;
+        DwmSetWindowAttribute(new WindowInteropHelper((Window)sender).Handle,
+            UseImmersiveDarkMode, ref enabled, sizeof(int));
+    }
+}
 
 internal static class Entry
 {

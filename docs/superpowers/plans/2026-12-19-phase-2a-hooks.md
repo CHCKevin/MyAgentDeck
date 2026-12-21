@@ -10,7 +10,7 @@
 
 ---
 
-依據 [核准規格](../specs/2026-12-19-phase-2a-hook-activity-design.md) 與 [架構](../../architecture.md)。在專案根目錄執行。每段先新增測試，執行確認缺少行為，再實作、重跑、更新 [交接](../../../handoff.md)。變更集中在目前功能分支，排除 .superpowers/。
+依據 [核准規格](../specs/2026-12-19-phase-2a-hook-activity-design.md) 與 [架構](../../architecture.md)。在專案根目錄執行。每段先新增測試，執行確認缺少行為，再實作、重跑、更新 本機 `handoff.md`。變更集中在目前功能分支，排除 .superpowers/。
 
 ### 1. 能力與限制（A01、A09）
 

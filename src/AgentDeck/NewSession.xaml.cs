@@ -25,7 +25,7 @@ public partial class NewSession : Window
     void Pick(object sender, RoutedEventArgs e)
     {
         if (Profiles.SelectedItem is not Profile p) return;
-        LabelBox.Text = p.Name;
+        LabelBox.Text = p.CustomName;
         Executable.Text = p.Command;
         Folder.Text = p.WorkingDir;
         Arguments.Text = JsonSerializer.Serialize(p.Args);
@@ -119,11 +119,10 @@ public partial class NewSession : Window
         try
         {
             var args = JsonSerializer.Deserialize<string[]>(Arguments.Text);
-            if (args == null || args.Any(a => a == null) || string.IsNullOrWhiteSpace(LabelBox.Text))
-                throw new ArgumentException("請檢查名稱與參數");
-            Result = ((Profile)Profiles.SelectedItem) with
+            if (args == null || args.Any(a => a == null))
+                throw new ArgumentException("請檢查參數");
+            Result = ((Profile)Profiles.SelectedItem).WithLabel(LabelBox.Text) with
             {
-                Name = LabelBox.Text.Trim(),
                 Command = Executable.Text.Trim(),
                 Args = args,
                 WorkingDir = Environment.ExpandEnvironmentVariables(Folder.Text.Trim())
@@ -131,6 +130,6 @@ public partial class NewSession : Window
             Launch = CommandResolver.Resolve(Result.Command, Result.WorkingDir, args);
             DialogResult = true;
         }
-        catch (Exception ex) { MessageBox.Show(this, ex.Message, "請檢查指令、PATH 及工作目錄"); }
+        catch (Exception ex) { ErrorDialog.ShowError(this, ex.Message, "請檢查指令、PATH 及工作目錄"); }
     }
 }
