@@ -17,7 +17,7 @@
      </Button.ToolTip>
     </Button>
     <Button DockPanel.Dock="Right" FontFamily="Segoe MDL2 Assets" Content="&#xE713;" Background="Transparent"
-            Foreground="#B2BDD2" Padding="5" ToolTip="Hooks 設定" AutomationProperties.Name="Hooks 設定" Click="HookSettingsClick"/>
+            Foreground="#B2BDD2" Padding="5" ToolTip="Hooks 與通知設定" AutomationProperties.Name="Hooks 與通知設定" Click="HookSettingsClick"/>
     <TextBlock FontWeight="SemiBold" FontSize="21"><Run Foreground="#64E1BC">&gt;_ </Run>AgentDeck</TextBlock>
    </DockPanel>
    <Button Name="NewButton" Content="＋  New CLI" Background="#64E1BC" Foreground="#0A2D26" FontWeight="SemiBold" IsEnabled="False" Click="NewClick" Padding="10"/>
@@ -44,6 +44,7 @@
    <ListBox.ItemTemplate><DataTemplate>
     <DockPanel>
      <Button DockPanel.Dock="Right" Content="×" Click="CloseTab" Background="Transparent" Padding="6" Foreground="#B2BDD2"/>
+     <TextBlock DockPanel.Dock="Left" Foreground="#82B3FF" Margin="0,0,8,0" Text="{Binding Number, StringFormat='#{0}'}"/>
      <StackPanel>
       <TextBlock Text="{Binding Profile.Name}" Foreground="White" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
       <TextBlock Text="{Binding Profile.WorkingDir}" Foreground="#A5B0C6" FontSize="12" Margin="0,4" TextTrimming="CharacterEllipsis"/>

@@ -1,10 +1,22 @@
 # AgentDeck 開發交接
 
-2026-12-19 · 分支 `feature/phase-2a-architecture` · 規格基準 `b5f4343`。先讀 [AGENTS.md](AGENTS.md)、[架構](docs/architecture.md)、[核准規格](docs/superpowers/specs/2026-12-19-phase-2a-hook-activity-design.md) 與 [實作計畫](docs/superpowers/plans/2026-12-19-phase-2a-hooks.md)。
+## 2026-12-21 分支流程決議
 
-使用者已核准規格並要求連續開發，每完成一段更新本檔。接手時執行 `git status -sb` 與 `git diff`，保留工作區未提交的成果。不得加入 .superpowers/、使用者設定及憑證。未要求推送或合併。修改實際 CLI 設定前仍須取得同意。
+採用 [AGENTS.md](AGENTS.md) 的依序合併流程。2A 實際分支為 `feature/phase-2a-architecture`，末端為 `4117b41`。先將 2A 合併至 `develop`。現有 2B 已提前分支，保留其設計提交與未提交成果，待測試確認並提交後同步最新 `develop`，確認 PR 差異只含 2B。2B 合併後才從更新的 `develop` 開 2C。
 
-## 進度（由上而下，最後一筆為接手點）
+2026-12-19 · 分支 `feature/phase-2b-notifications`，從 Phase 2A 的 `4117b41` 分出。建立時本機 develop 尚未包含 2A。先讀 [AGENTS.md](AGENTS.md)、[架構](docs/architecture.md) 與 [Phase 2B 設計規格](docs/superpowers/specs/2026-12-19-phase-2b-notifications-design.md)。
+
+## 目前接手點：Phase 2B 已實作，待桌面互動驗收
+
+已依[設計](docs/superpowers/specs/2026-12-19-phase-2b-notifications-design.md)及[實作計畫](docs/superpowers/plans/2026-12-19-phase-2b-notifications.md)完成六段開發。測試結果見本檔末尾。
+
+下一步請用一般使用者執行 Release，依 B01–B10 補驗實際桌面互動。測試兩個同名工作階段、重新編號後點擊、最小化還原、跨實例與過期點擊、前景工作列閃爍及兩列分別清除。另驗缺 Runtime、系統通知關閉、系統管理員執行與異常終止後清理。自動測試的轉送由程式模擬，未確認真實滑鼠點擊、橫幅可見性及 Windows 是否允許取得前景。
+
+每完成一段更新本檔。接手時執行 `git status -sb` 與 `git diff`，保留工作區未提交的成果。不得加入 .superpowers/、使用者設定及憑證。已授權推送 2B 並送 PR，尚未授權合併 2B。修改實際 CLI 設定前仍須取得同意。
+
+## Phase 2A 歷史紀錄
+
+[2A 規格](docs/superpowers/specs/2026-12-19-phase-2a-hook-activity-design.md) · [2A 實作計畫](docs/superpowers/plans/2026-12-19-phase-2a-hooks.md)
 
 - 計畫已建立。下一步為 2A-1，核對三款 CLI 的版本與設定能力。
 - 2A-1　已查版本和 --help，見 docs/phase-2a-capabilities.md。真實互動未測。下一步核心狀態測試。
@@ -19,7 +31,7 @@
 
 2026-12-19 · 使用者回報 Phase 2A 測試 OK，同意保留此階段成果並繼續。程式基準為 `2bc23cd`。回報未逐項列出 CLI 或案例，下方驗收表保留各項證據與可補測的情境。
 
-下一步依 brainstorming 流程確認 Phase 2B 的 Windows 通知觸發條件，特別是等待介入、失敗、背景完成與推估事件的區別。尚未核准 2B 設計，尚未修改通知行為。側邊欄分群保留到 2C。
+側邊欄分群保留到 2C。
 
 先核對 `git log -3 --oneline`、[版本與能力](docs/phase-2a-capabilities.md) 和規格第 8 節。已核准的範圍內可繼續驗證，新增設計仍須依 AGENTS.md 討論。本次沒有修改使用者的 Claude、Codex 或 Antigravity 設定，也沒有發送付費任務。
 
@@ -47,3 +59,14 @@ Get-Content src/AgentDeck/bin/Release/net8.0-windows/smoke.log
 - 限定目前已觀察到的事件格式。沒有可靠輪次 ID 時，無法保證隔離同代的延遲事件。無足夠訊號時應保留 ≈ 或 Unknown。
 - Codex 和 Antigravity 的設定會綁定當下建置目錄的 AgentDeck.exe。請使用固定位置，移動前先移除整合。Antigravity 共用伺服器是否繼承正確的環境仍需實測。
 - CLI 與子程序可見本次憑證，勿將環境傾印寫入附件。備份包含原始設定，禁止提交。未完成實機驗收前不要將 2A 標示為正式完成。
+
+## Phase 2B 進度
+
+- 2B-0　計畫已建立。Windows 一般使用者環境有 Runtime 1.8，開發沙箱只見 CBS。下一步驗證通知套件。
+- 2B-1　Release 建置通過。Runtime 1.8 靜默通知探針 present=True、removed=True。實際點擊及缺 Runtime 情境待驗。
+- 2B-2　NotificationStore 暫存目錄測試通過，保留其他區段及損毀原檔。
+- 2B-3　可控時鐘驗證 2999/3000 ms、來源升級、同名定位、重入、查看、總開關與兩管道清理通過。
+- 2B-4　Release 桌面 smoke PASS。靜默通知實測送出與清理，模擬識別碼轉送 routed=True。實際滑鼠點擊、視窗前景及閃爍待人工驗收。
+- 2B-5　通知設定、側欄編號、Hooks 與推估共用前景判斷已接上。桌面 smoke PASS，確認總開關連動、Hooks 頁及關閉後重編。
+- 2B-6　Debug、Release 建置皆 0 警告 0 錯誤。Release --smoke --cli PASS，包含模擬失焦、已讀取消、合成 Hook 內容檢查與 Locate。核心 --cli --agy 全部通過（含通知、Hooks、pwsh、agy、codex、claude、重啟、背壓與 Unicode、EOF、關閉）。--toast-probe 回報 routed=True、present=True、removed=True。
+2026-12-21 已推送 2A 並建立 [PR #3](https://github.com/CHCKevin/MyAgentDeck/pull/3)，已合併至 develop（6934a8b）。2B 以此版本為基準獨立送審，Release 建置及 --notifications 重測通過。

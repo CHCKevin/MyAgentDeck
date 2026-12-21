@@ -7,6 +7,7 @@ namespace AgentDeck;
 public partial class SessionTab(Profile initialProfile) : ObservableObject
 {
     [ObservableProperty] Profile profile = initialProfile;
+    [ObservableProperty] int number;
     public TerminalSession? Session { get; set; }
     public bool Busy, Closing;
     [ObservableProperty, NotifyPropertyChangedFor(nameof(StatusColor), nameof(DisplayStatus), nameof(Details))]
@@ -64,6 +65,8 @@ public partial class SessionManager : ObservableObject
 {
     public ObservableCollection<SessionTab> Tabs { get; } = [];
     [ObservableProperty] SessionTab? active;
+    public Func<bool> Foreground { get; set; } = () => false;
+    public bool IsViewing(SessionTab tab) => Active == tab && Foreground();
 
     public void Switch(int index)
     {

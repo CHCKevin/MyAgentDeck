@@ -78,7 +78,7 @@ sealed class TerminalBridge(WebView2 browser, SessionManager manager, Action<str
             }
             if (m.Type == "activity")
             {
-                tab.UpdateActivity(m.Data, tab == manager.Active);
+                tab.UpdateActivity(m.Data, manager.IsViewing(tab));
                 return;
             }
             if (tab != manager.Active) return;

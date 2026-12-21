@@ -37,7 +37,7 @@ public sealed partial class HookSettingsViewModel : ObservableObject, IDisposabl
             if (!registered.TryGetValue(key, out var cli) || manager.Find(key) is not { } tab) return;
             problems.Remove(cli);
             last[key] = $"{signal.Event} · {DateTime.Now:HH:mm:ss}";
-            tab.Activity.Apply(signal, tab == manager.Active);
+            tab.Activity.Apply(signal, manager.IsViewing(tab));
             tab.RefreshActivity();
             if (Provider == cli) Diagnostic = $"Connected · {last[key]}\n{Endpoint}";
         });
