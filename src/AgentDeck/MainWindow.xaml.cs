@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.IO;
+using System.Reflection;
 using System.Windows;
 using System.Windows.Input;
 using AgentDeck.Core;
@@ -20,6 +21,8 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        var version = typeof(MainWindow).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion;
+        VersionLabel.Text = version is null or "dev" ? "dev" : "v" + version;
         DataContext = manager;
         bridge = new(Browser, manager, Handle, Error);
         hooks = new(manager, Dispatcher, smoke);
@@ -290,6 +293,10 @@ public partial class MainWindow : Window
 
     async Task SmokeAsync()
     {
+        var exe = Path.Combine(AppContext.BaseDirectory, "AgentDeck.exe");
+        var product = System.Diagnostics.FileVersionInfo.GetVersionInfo(exe).ProductVersion;
+        if (VersionLabel.Text != (product == "dev" ? "dev" : "v" + product) || !VersionLabel.IsVisible)
+            throw new Exception("Sidebar version differs from executable");
         CheckSessionTitles();
         var settings = SettingsDialog();
         settings.NotificationPage.IsSelected = true;

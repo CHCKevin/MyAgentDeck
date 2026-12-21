@@ -8,7 +8,9 @@
 
 ## 測試建置與清理
 
-- 測試建置一律放在各專案的 `bin/test-<代號>/`。功能分支使用階段代號，例如 `test-2b`、`test-3c`。修正分支使用 `test-bugXXfix`，XX 採問題編號，無編號時使用簡短描述，例如 `test-bug-codex-idle-fix`。
+- 使用者要求建置交付或提供測試執行檔時，執行 `pwsh -File scripts/Build-AgentDeck.ps1 -TestCode <代號>`。只有明確要求交付正式版才使用 `-Release`。回報版號及完整執行檔路徑，不手動修改版本紀錄或覆蓋既有交付。
+- 測試版位於 `src/AgentDeck/bin/test-<代號>/YYDDD.NN/`，正式版位於 `src/AgentDeck/bin/Release/YYDDD.NN/`。功能代號例如 `2b`、`3c`、`dark-ui`，修正代號例如 `bug06fix` 或 `bug-codex-idle-fix`。
+- 日常開發與自動驗證使用一般建置，不呼叫交付腳本，不消耗流水號。
 - 例如 `dotnet build AgentDeck.sln -c Release -p:OutputPath=bin/test-3c/`。直接從該目錄啟動測試執行檔或 DLL，讓 smoke 與通知探針的記錄檔也留在同一目錄。不要覆蓋既有 Debug、Release 或註冊為 Hook 的執行檔。
 - 清理前核對目標代號、完整路徑及使用狀態，只刪除已確認不再使用的測試目錄，保留正式輸出與使用者資料。
 

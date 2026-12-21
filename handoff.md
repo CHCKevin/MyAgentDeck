@@ -1,6 +1,10 @@
 # AgentDeck 開發交接
 
-## 目前接手點 · 深色介面與工作階段清單
+## 目前接手點 · 本機交付版本
+
+2026-12-21 使用者指定第一次在 feature/dark-theme-session-layout（7c4c039）直接實作。見[規格](docs/superpowers/specs/2026-12-21-local-version-management-design.md)與[計畫](docs/superpowers/plans/2026-12-21-local-version-management.md)。進度見檔末，勿把本機版號紀錄加入 Git。
+
+## 深色介面與工作階段清單
 
 2026-12-21 從 6b0d308 建立 feature/dark-theme-session-layout。使用者核准[設計](docs/superpowers/specs/2026-12-21-dark-theme-session-layout-design.md)，直接依[計畫](docs/superpowers/plans/2026-12-21-dark-theme-session-layout.md)開發。測試輸出限 bin/test-dark-ui/，進度見檔末。
 
@@ -89,3 +93,6 @@ Get-Content src/AgentDeck/bin/Release/net8.0-windows/smoke.log
 - Dark UI 2　深色視窗、選單、捲軸及兩行側欄已完成。檢視 WPF 渲染與窄側欄長名稱，選取列各狀態最低對比 5.35:1。
 - Dark UI 3　Release test-dark-ui 建置 0 警告、0 錯誤。WPF --smoke --cli PASS，驗證舊名稱、留白重設、重載、下拉選單、停用樣式、分組與終端操作。核心 --cli --agy 及 5 個終端測試通過。待人工核對 OS 標題列及不同 DPI。本次提交包含 AGENTS.md 測試目錄規則，原始截圖保留於本機。
 - Dark UI 4　依使用者確認調整第一行為專案或自訂名稱，第二行為 CLI · 狀態。保留完整 Tooltip 與空白還原。test-dark-ui Release 0 警告 0 錯誤，桌面 --smoke --cli、分組與通知測試通過，含最窄側欄長名稱與分色文字檢查。本次調整與深色介面一併送審。
+- Version 1　隔離取號測試通過，包含台灣午夜、跨日、閏年、三位流水號、鎖定、失敗及損毀保護。
+- Version 2　已核對隔離測試版、正式版及 dev 的 Windows 版本資訊，正式取號紀錄仍不存在。
+- Version 3　已正式取號 v26355.01-test。src/AgentDeck/bin/test-version/26355.01/AgentDeck.exe 建置 0 警告 0 錯誤。Windows FileVersion 26.355.1.0、ProductVersion 26355.01-test，桌面 --smoke --cli PASS，側欄與 EXE 相符，測試後 version.json 流水號仍為 1。使用者已確認版本功能，於目前分支提交。

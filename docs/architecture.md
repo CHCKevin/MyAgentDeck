@@ -146,7 +146,13 @@ NotificationCoordinator 接收活動快照。NotificationPolicy 結合 Notificat
 - SessionTab.Title 僅包含自訂名稱或專案目錄末段。第二行分別繫結 Profile.CliType 與 DisplayStatus，保留 CLI 識別色和狀態色。Details 提供 CLI、完整名稱、路徑及可用的狀態來源與時間。關閉沿用側欄 × 與 Ctrl + W。
 - sessions.json 的 useDirectoryName 為可選欄位。true 表示畫面取工作目錄末段，false 表示使用明確輸入的 Name。舊檔未提供時，以內建名稱或 CLI 類型視為預設，其他名稱保留。空白重設後 Name 回到範本預設名稱，通知仍讀 Name，不會自動帶入工作目錄。
 
-## 9. 維護與決策紀錄
+## 9. 本機交付版本
+
+[版本規格](superpowers/specs/2026-12-21-local-version-management-design.md)採台灣時間取號。DeliveryVersion.ps1 在 version.json.lock 上取得獨占檔案鎖，讀取同帳戶跨分支共用的日期及流水號。另一個交付同時進入會收到鎖定錯誤。日期倒退、紀錄不一致或目錄衝突時停止。單日上限 65534，配合 Windows 數字版號欄位。
+
+Build-AgentDeck.ps1 注入 FileVersion 及 InformationalVersion，核對 EXE 與 DLL 資源後才將暫存目錄移至交付位置，再以同目錄暫存檔替換紀錄。寫入失敗會嘗試退回暫存目錄。程序若在兩次移動之間異常中止，應先核對交付目錄與紀錄，再繼續取號。MainWindow 從自身組件讀版本，舊執行檔不會因後續取號而改變顯示。
+
+## 10. 維護與決策紀錄
 
 每次功能設計定案時更新對應章節。實作完成後，依實際程式與測試結果把已驗證部分移入現況，保留未完成項目的限制。架構修改與文件一起提交，更新核對日期、基準與下表。勿將 Token、使用者設定或暫存預覽檔納入文件。
 
@@ -164,3 +170,4 @@ NotificationCoordinator 接收活動快照。NotificationPolicy 結合 Notificat
 | 2026-12-21 | Codex 畫面推估在 › 上方最多六個非空行辨識計時與中斷提示，遇上一輪輸入或 Worked for 即停止 | 避免 Tip 與工具進度遮住執行訊號，保留等待操作與原生事件優先權 |
 | 2026-12-21 | 工作階段採兩行與明確的自動命名選項 | 保留原始編號與通知隱私，釋放終端空間並支援空白還原 |
 | 2026-12-21 | 第一行只放名稱與編號，CLI 移到第二行狀態前 | 增加長專案名稱的可見字數，保留 CLI 與狀態的辨識色 |
+| 2026-12-21 | 本機交付才取號，測試與正式版共用當日流水號 | 支援提交前交付，維持一般編譯及自動測試不消耗版號 |

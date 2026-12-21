@@ -5,6 +5,21 @@
 
 [修訂規格](docs/ref/20261218_agentdeck_phase_1_specification.md) · [原始架構評估](docs/ref/20261218_agentdeck_phase_1_architecture_review.md)
 
+### 本機交付版本
+
+使用 PowerShell 7.2 以上在專案根目錄執行下列其中一個指令。第一次交付測試版以 `version` 為代號，後續依功能更換代號。
+
+```powershell
+pwsh -File scripts/Build-AgentDeck.ps1 -TestCode version
+pwsh -File scripts/Build-AgentDeck.ps1 -Release
+```
+
+測試版例如 `v26355.01-test`，執行檔位於 `src/AgentDeck/bin/test-version/26355.01/AgentDeck.exe`。同日下一次若交付正式版，則為 `v26355.02`，位於 `src/AgentDeck/bin/Release/26355.02/AgentDeck.exe`。請保留整個版本目錄，執行時需要其中的相依檔案。
+
+側欄底部顯示版本號。Windows 檔案內容的產品版本省略 v，檔案版本使用數字，例如 `26.355.1.0`。一般編譯顯示 `dev`，不取號。取號測試可用 `pwsh -File tests/version.Tests.ps1`，測試不讀寫正式紀錄。
+
+同一台電腦、同一 Windows 帳戶的各分支共用 `%LOCALAPPDATA%\AgentDeck\version.json`。台灣日期換日後從 01 開始。若另一個交付正在執行，請等它完成再試；若紀錄損毀、日期倒退或目錄已存在，請先核對現有版本，避免重複使用版號。
+
 ### 啟動桌面程式
 
 Windows 需支援 ConPTY，並安裝 .NET 8 Desktop Runtime、相容 SDK 與 WebView2 Runtime。首次建置需還原 NuGet 套件。xterm.js、FitAddon 與 WebglAddon 已隨附於 Assets，執行時不需要 Node.js 或 CDN。
