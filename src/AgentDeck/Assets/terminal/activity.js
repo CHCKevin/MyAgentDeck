@@ -1,5 +1,19 @@
 'use strict';
 
+// Codex keeps its composer visible while working. Search only the nearby status
+// area, and require a timed interrupt control rather than ordinary output.
+function hasCodexProgress(lines, promptIndex) {
+    const start = Math.max(0, promptIndex - 6);
+    for (let i = promptIndex - 1; i >= start; --i) {
+        const line = lines[i];
+        if (/^[❯›>](?:\s|$)|^[-─\s]*Worked for\b/i.test(line)) break;
+        if (!/^[◦•●∘]\s/.test(line)) continue;
+        const status = lines.slice(i, Math.min(i + 2, promptIndex)).join(' ');
+        return /\(\s*\d[\d hms:.]*[•·]\s*esc\s+to\s+(?:interrupt|stop)\s*\)/i.test(status);
+    }
+    return false;
+}
+
 // Inspect the rendered viewport, never scrollback or raw ANSI fragments.
 function detectActivity(lines, cursor) {
     if (/^(?:PS [^\n>]*>|[a-z]:\\[^>]*>)/i.test(cursor)) return 'Idle';
@@ -11,6 +25,8 @@ function detectActivity(lines, cursor) {
         || (choice.test(bottom) && /(?:[❯›>]\s*1[.)]|would you like to|do you want to|requires approval|是否允許)/i.test(bottom)))
         return 'Waiting';
     if (/esc to (?:interrupt|stop)|ctrl\+c to (?:interrupt|stop)|(?:working|thinking|generating|processing|思考中|執行中)(?:…|\.{3})/i.test(bottom))
+        return 'Working';
+    if (lastPrompt >= 0 && lines[lastPrompt].startsWith('›') && hasCodexProgress(lines, lastPrompt))
         return 'Working';
     return atPrompt ? 'Idle' : 'Unknown';
 }

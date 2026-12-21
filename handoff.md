@@ -1,8 +1,12 @@
 # AgentDeck 開發交接
 
-## 目前接手點 · Phase 2C
+## Phase 2C 開發紀錄
 
 2026-12-21 PR #4 已合併。從最新 develop 的 8e442ae 建立 feature/phase-2c-session-grouping。已確認[分組規格](docs/superpowers/specs/2026-12-21-phase-2c-session-grouping-design.md)及直接開發，依[計畫](docs/superpowers/plans/2026-12-21-phase-2c-session-grouping.md)執行。最新進度見檔末。已授權獨立送審 2C。
+
+## 目前接手點 · Codex 狀態修正（2026-12-21）
+
+2C 已合併 [PR #5](https://github.com/CHCKevin/MyAgentDeck/pull/5)。fix/codex-activity-detection 從 develop 的 8e442ae 分出。截圖中 Tip 隔開 Working 與輸入框，原本只檢查上一行而誤報 Idle。新增有範圍限制的計時狀態辨識，重測指令為 `node --test tests/terminal/activity.test.cjs`。截圖保留本機，無須納入 Git。使用者已確認修正版狀態正確，分支已同步至 bb1a210。
 
 ## 2026-12-21 分支流程決議
 
