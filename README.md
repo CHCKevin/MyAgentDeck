@@ -1,7 +1,7 @@
 # MyAgentDeck
 多 AI CLI 統一管理桌面工具
 
-## Phase 2A 桌面原型
+## Phase 2B 桌面原型
 
 [修訂規格](docs/ref/20261218_agentdeck_phase_1_specification.md) · [原始架構評估](docs/ref/20261218_agentdeck_phase_1_architecture_review.md)
 
@@ -22,6 +22,14 @@ dotnet run --project src/AgentDeck
 ### 工作階段狀態
 
 側邊欄以原生 Hooks 與終端機畫面判斷活動。Working 表示工作中，Waiting 表示需要操作。背景本輪完成會顯示 Completed，切回後轉為 Idle。Failed 與 Interrupted 保留至下一輪。≈ 表示推估，滑鼠移到狀態可看來源與時間。程序退出則顯示 Exited 與退出碼。
+
+### 工作階段通知
+
+點選齒輪 →「通知」可關閉所有提醒，或分別設定 Windows 通知、工作列閃爍與五種事件。預設提醒等待操作、完成與失敗。中斷和程序退出需自行開啟。偏好自動保存至 `%LOCALAPPDATA%\AgentDeck\settings.json`。
+
+視窗失焦、最小化或正在查看其他列時才提醒。推估事件持續 3 秒才會通知。通知上的編號是發送當下的位置，點擊時會查找原工作階段。名稱會出現在通知中心，請避免使用敏感資訊。
+
+建置目標為 Windows 10 版本 2004（19041）以上。Toast 需要 Windows App Runtime 1.8 及一般使用者權限。無法註冊時可在通知頁查看原因，工作列提醒仍依偏好運作。
 
 ### Hooks 設定
 

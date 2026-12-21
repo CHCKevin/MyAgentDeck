@@ -20,6 +20,19 @@ internal static class Entry
             catch (Exception) { /* Never emit payloads or affect the caller's decision. */ }
             return 0;
         }
+        if (args.Contains("--toast-probe"))
+        {
+            using var service = new WindowsToastService();
+            var result = service.ProbeAsync().GetAwaiter().GetResult();
+            System.IO.File.WriteAllText(System.IO.Path.Combine(AppContext.BaseDirectory, "toast-probe.log"), result);
+            return result.Contains("present=True; removed=True") ? 0 : 1;
+        }
+        if (args.Any(a => a.StartsWith("----AppNotificationActivated:", StringComparison.OrdinalIgnoreCase)))
+        {
+            using var service = new WindowsToastService();
+            service.ForwardActivation();
+            return 0;
+        }
         var app = new App();
         app.InitializeComponent();
         return app.Run();

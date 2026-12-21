@@ -1,12 +1,12 @@
 # AgentDeck 系統架構
 
-最後核對日期為 2026-12-19。程式基準為 PR #2 與本分支 Phase 2A 原型。本文件持續更新，記錄目前行為及已核准的設計決策。
+最後核對日期為 2026-12-19。程式基準為 PR #2 與本分支 Phase 2A、2B 原型。本文件持續更新，記錄目前行為及已核准的設計決策。
 
 | 範圍 | 進度 | 閱讀重點 |
 |---|---|---|
 | Phase 1 與 PR #2 | 已實作 | 終端機、工作階段、目錄補完與畫面推估 |
 | [Phase 2A 設計規格](superpowers/specs/2026-12-19-phase-2a-hook-activity-design.md) | 使用者回報測試通過，程式基準為 `2bc23cd` | 各情境的驗證範圍見[交接紀錄](../handoff.md) |
-| [Phase 2B 設計規格](superpowers/specs/2026-12-19-phase-2b-notifications-design.md) | 三項決策已確認，文件待審閱，尚未實作 | Windows Toast 與工作列提醒 |
+| [Phase 2B 設計規格](superpowers/specs/2026-12-19-phase-2b-notifications-design.md) | 已實作，桌面互動待驗收 | Windows Toast 與工作列提醒 |
 | Phase 2C | 後續規劃 | 側邊欄分群 |
 
 歷史資料見 [Phase 1 規格](ref/20261218_agentdeck_phase_1_specification.md) 與 [初期架構評估](ref/20261218_agentdeck_phase_1_architecture_review.md)。建置及測試方式見 [README](../README.md)。
@@ -117,7 +117,7 @@ CLI 原生事件 → 各 CLI 轉接程式 → 本機 HTTP 接收端 → 驗證�
 - 原生訊號覆蓋依版本而異，詳見 [CLI 能力紀錄](phase-2a-capabilities.md)。無輪次識別時無法完整排除同一程序內晚到事件。合成回放可驗證程式行為，仍需登入後驗證實際事件、授權、共用伺服器的環境傳遞、負載及異常終止。
 - [交接紀錄](../handoff.md) 保存執行指令、結果與待辦。原型驗證不代表整份 2A 驗收完成。
 
-## 6. Phase 2B 通知架構（已確認，尚未實作）
+## 6. Phase 2B 通知架構（已實作）
 
 NotificationCoordinator 接收活動快照。NotificationPolicy 結合 NotificationSettings、視窗與選取狀態判定資格，NotificationRegistry 追蹤待發及已發事件。WindowsToastService 與 TaskbarFlashService 分別管理兩種提醒方式。總開關關閉保留個別偏好，狀態監控繼續運作。
 
@@ -126,8 +126,9 @@ NotificationCoordinator 接收活動快照。NotificationPolicy 結合 Notificat
 - 顯示清單編號、名稱與 CLI。點擊依 SessionKey 定位，還原視窗並切換頁籤。查看、事件失效、重啟、關閉頁籤或正常結束應用程式時清理對應通知。
 - 齒輪設定視窗分為 Hooks 與通知兩頁。通知頁提供總開關、Toast 與工作列兩個獨立開關、五種事件開關。預設開啟總開關與兩個通知管道，變更自動儲存並跨重啟保留。
 - Sidebar 自 1 起依序編號，移除頁籤後重新編號，前九列對應 Alt + 1–9。Toast 顯示發送時的編號、工作階段名稱、CLI 類型與事件，省略工作目錄與終端機輸出。
-- 通知以 SessionKey、狀態與轉換序號識別。同一事件由推估升級為原生時，取消剩餘倒數，已通知則不重送。點擊時重新驗證事件，避免讀取或清除新一輪提醒。
-- Windows App SDK AppNotificationManager 負責 Toast 與點擊，依 Tag、Group 清除。FlashWindowEx 負責工作列閃爍。任一管道失效僅使用其他已啟用管道。Hook 轉接入口不初始化通知。2B-1 先驗證未封裝 WPF 的相依性、啟動分流及前景限制。
+- 每個 SessionKey 只保留目前狀態，每次轉換產生新的 16 位十六進位隨機 Tag 作為事件識別。推估升級為原生時沿用 Tag，取消剩餘倒數，已通知則不重送。WPF 只在有待發事件時以 100 ms 間隔檢查單調時鐘。
+- 未封裝 WPF 明確初始化 Windows App Runtime 1.8，維持既有輸出目錄與 WebView2 WPF 介面。Hook 轉接入口不初始化通知。AppNotificationManager 依 Tag、程序群組清理，啟動時略過其他仍在執行的 PID。FlashWindowEx 彙整整個視窗的需求。任一管道失效僅使用其他已啟用管道。
+- Windows 點擊由本機具名 EventWaitHandle 轉送至持有 Tag 的實例。Dispatcher 再核對登記與 SessionKey。過期或無主的啟動要求直接結束。靜默探針可驗證收件、模擬轉送及清理，實際桌面行為見[交接紀錄](../handoff.md)。
 - 偏好以 System.Text.Json 存放在 `%LOCALAPPDATA%\AgentDeck\settings.json` 的 notifications 區段。讀取損毀時保留原檔並提示。詳見設計規格第 5 節。
 
 ## 7. 維護與決策紀錄
@@ -143,3 +144,4 @@ NotificationCoordinator 接收活動快照。NotificationPolicy 結合 Notificat
 | 2026-12-19 | 2A 由 ActivityCoordinator 統一裁決狀態，先驗證各 CLI 能力再整合 | 防止跨頁籤污染，讓異常、備援與狀態規則可獨立驗證 |
 | 2026-12-19 | 2A 以同一個 AgentDeck.exe 作為無視窗轉接入口，依各 CLI 選擇設定範圍 | 共用部署版本，避免永久保存每次啟動的憑證 |
 | 2026-12-19 | 2B 共用前景判斷、分離通知政策與 Windows 服務 | 防止漏掉最小化期間的結果，並讓去重和取消規則可獨立測試 |
+| 2026-12-19 | 2B 以一次性隨機 Tag 取代外露轉換序號，Runtime 採手動初始化 | 同名及重排後仍可定位，通知服務失效時保留終端與 Hook 功能 |

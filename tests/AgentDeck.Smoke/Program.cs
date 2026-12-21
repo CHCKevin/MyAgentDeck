@@ -4,6 +4,8 @@ using System.Text;
 
 try
 {
+    NotificationChecks.Run();
+    if (args.Contains("--notifications")) return 0;
     await HookChecks.Run();
     if (args.Contains("--hooks")) return 0;
     var cwd = Environment.CurrentDirectory;

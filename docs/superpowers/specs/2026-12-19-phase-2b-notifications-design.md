@@ -1,6 +1,6 @@
 # AgentDeck Phase 2B｜Windows 通知與工作列提醒
 
-2026-12-19 · 三項設計決策已確認 · 文件待審閱 · 尚未實作
+2026-12-19 · 已核准並實作 · 驗收進度見[交接紀錄](../../../handoff.md)
 
 本規格承接 [Phase 2A 活動辨識](2026-12-19-phase-2a-hook-activity-design.md) 與 [系統架構](../../architecture.md)。程式基準為 `2bc23cd`，分支起點為 `4117b41`。下列行為是開發及驗收目標。
 

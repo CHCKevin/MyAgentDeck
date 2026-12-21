@@ -1,12 +1,18 @@
 # AgentDeck 開發交接
 
+## 2026-12-21 分支流程決議
+
+採用 [AGENTS.md](AGENTS.md) 的依序合併流程。2A 實際分支為 `feature/phase-2a-architecture`，末端為 `4117b41`。先將 2A 合併至 `develop`。現有 2B 已提前分支，保留其設計提交與未提交成果，待測試確認並提交後同步最新 `develop`，確認 PR 差異只含 2B。2B 合併後才從更新的 `develop` 開 2C。
+
 2026-12-19 · 分支 `feature/phase-2b-notifications`，從 Phase 2A 的 `4117b41` 分出。建立時本機 develop 尚未包含 2A。先讀 [AGENTS.md](AGENTS.md)、[架構](docs/architecture.md) 與 [Phase 2B 設計規格](docs/superpowers/specs/2026-12-19-phase-2b-notifications-design.md)。
 
-## 目前接手點：Phase 2B 文件審閱
+## 目前接手點：Phase 2B 已實作，待桌面互動驗收
 
-三項設計決策已確認，六個交付階段與 B01–B10 驗收案例已寫入規格。使用者審閱文件後，使用 superpowers:writing-plans 撰寫實作計畫。尚未改動程式或加入 Windows App SDK。首項技術驗證為未封裝 WPF 的通知啟動分流，不得讓點擊開第二個主視窗或讓 Hook 轉接程序初始化通知。
+已依[設計](docs/superpowers/specs/2026-12-19-phase-2b-notifications-design.md)及[實作計畫](docs/superpowers/plans/2026-12-19-phase-2b-notifications.md)完成六段開發。測試結果見本檔末尾。
 
-每完成一段更新本檔。接手時執行 `git status -sb` 與 `git diff`，保留工作區未提交的成果。不得加入 .superpowers/、使用者設定及憑證。未要求推送或合併。修改實際 CLI 設定前仍須取得同意。
+下一步請用一般使用者執行 Release，依 B01–B10 補驗實際桌面互動。測試兩個同名工作階段、重新編號後點擊、最小化還原、跨實例與過期點擊、前景工作列閃爍及兩列分別清除。另驗缺 Runtime、系統通知關閉、系統管理員執行與異常終止後清理。自動測試的轉送由程式模擬，未確認真實滑鼠點擊、橫幅可見性及 Windows 是否允許取得前景。
+
+每完成一段更新本檔。接手時執行 `git status -sb` 與 `git diff`，保留工作區未提交的成果。不得加入 .superpowers/、使用者設定及憑證。已授權推送 2B 並送 PR，尚未授權合併 2B。修改實際 CLI 設定前仍須取得同意。
 
 ## Phase 2A 歷史紀錄
 
@@ -53,3 +59,14 @@ Get-Content src/AgentDeck/bin/Release/net8.0-windows/smoke.log
 - 限定目前已觀察到的事件格式。沒有可靠輪次 ID 時，無法保證隔離同代的延遲事件。無足夠訊號時應保留 ≈ 或 Unknown。
 - Codex 和 Antigravity 的設定會綁定當下建置目錄的 AgentDeck.exe。請使用固定位置，移動前先移除整合。Antigravity 共用伺服器是否繼承正確的環境仍需實測。
 - CLI 與子程序可見本次憑證，勿將環境傾印寫入附件。備份包含原始設定，禁止提交。未完成實機驗收前不要將 2A 標示為正式完成。
+
+## Phase 2B 進度
+
+- 2B-0　計畫已建立。Windows 一般使用者環境有 Runtime 1.8，開發沙箱只見 CBS。下一步驗證通知套件。
+- 2B-1　Release 建置通過。Runtime 1.8 靜默通知探針 present=True、removed=True。實際點擊及缺 Runtime 情境待驗。
+- 2B-2　NotificationStore 暫存目錄測試通過，保留其他區段及損毀原檔。
+- 2B-3　可控時鐘驗證 2999/3000 ms、來源升級、同名定位、重入、查看、總開關與兩管道清理通過。
+- 2B-4　Release 桌面 smoke PASS。靜默通知實測送出與清理，模擬識別碼轉送 routed=True。實際滑鼠點擊、視窗前景及閃爍待人工驗收。
+- 2B-5　通知設定、側欄編號、Hooks 與推估共用前景判斷已接上。桌面 smoke PASS，確認總開關連動、Hooks 頁及關閉後重編。
+- 2B-6　Debug、Release 建置皆 0 警告 0 錯誤。Release --smoke --cli PASS，包含模擬失焦、已讀取消、合成 Hook 內容檢查與 Locate。核心 --cli --agy 全部通過（含通知、Hooks、pwsh、agy、codex、claude、重啟、背壓與 Unicode、EOF、關閉）。--toast-probe 回報 routed=True、present=True、removed=True。
+2026-12-21 已推送 2A 並建立 [PR #3](https://github.com/CHCKevin/MyAgentDeck/pull/3)，已合併至 develop（6934a8b）。2B 以此版本為基準獨立送審，Release 建置及 --notifications 重測通過。

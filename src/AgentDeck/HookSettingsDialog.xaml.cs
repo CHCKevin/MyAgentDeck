@@ -10,12 +10,43 @@ public partial class HookSettingsDialog : Window
     ConfigPreview? pending;
     bool enable;
 
-    public HookSettingsDialog(HookSettingsViewModel vm)
+    readonly Func<NotificationSettings, string> save;
+    NotificationSettings preferences;
+
+    public HookSettingsDialog(HookSettingsViewModel vm, NotificationSettings settings,
+        string diagnostic, Func<NotificationSettings, string> save)
     {
+        this.save = save;
+        preferences = settings;
         this.vm = vm;
         InitializeComponent();
         DataContext = vm;
         Cli.SelectedItem = vm.Provider;
+        EnabledBox.IsChecked = settings.Enabled;
+        ToastBox.IsChecked = settings.ToastEnabled;
+        FlashBox.IsChecked = settings.TaskbarFlashEnabled;
+        WaitingBox.IsChecked = settings.Waiting;
+        CompletedBox.IsChecked = settings.Completed;
+        FailedBox.IsChecked = settings.Failed;
+        InterruptedBox.IsChecked = settings.Interrupted;
+        ExitedBox.IsChecked = settings.Exited;
+        Notice.Text = diagnostic;
+    }
+
+    void SavePreferences(object sender, RoutedEventArgs e)
+    {
+        preferences = preferences with
+        {
+            Enabled = EnabledBox.IsChecked == true,
+            ToastEnabled = ToastBox.IsChecked == true,
+            TaskbarFlashEnabled = FlashBox.IsChecked == true,
+            Waiting = WaitingBox.IsChecked == true,
+            Completed = CompletedBox.IsChecked == true,
+            Failed = FailedBox.IsChecked == true,
+            Interrupted = InterruptedBox.IsChecked == true,
+            Exited = ExitedBox.IsChecked == true
+        };
+        Notice.Text = save(preferences);
     }
 
     void SelectProvider(object sender, RoutedEventArgs e)

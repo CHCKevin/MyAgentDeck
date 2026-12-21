@@ -23,6 +23,7 @@ public partial class MainWindow : Window
         DataContext = manager;
         bridge = new(Browser, manager, Handle, Error);
         hooks = new(manager, Dispatcher, smoke);
+        InitializeNotifications();
     }
 
     async void LoadedWindow(object sender, RoutedEventArgs e)
@@ -106,8 +107,7 @@ public partial class MainWindow : Window
     void Activate(SessionTab tab)
     {
         if (tab.Session == null) return;
-        tab.Activity.View();
-        tab.RefreshActivity();
+        View(tab);
         Browser.Visibility = Visibility.Visible;
         bridge.Post("activate", tab.Session.Key);
         Browser.Focus();
@@ -132,6 +132,7 @@ public partial class MainWindow : Window
             var p = tab.Profile;
             tab.Session ??= new TerminalSession(CommandResolver.Resolve(p.Command, p.WorkingDir, p.Args), bridge.SendAsync);
             var old = tab.Session.Key;
+            notifications.Forget(old);
             if (old.Generation > 0) bridge.Post("dispose", old);
             bridge.Post("create", old with { Generation = old.Generation + 1 });
             hooks.Revoke(old);
@@ -149,7 +150,7 @@ public partial class MainWindow : Window
             if (smoke) throw;
             if (!tab.Closing && !stopping) MessageBox.Show(this, ex.Message, "無法啟動 " + tab.Profile.Name);
         }
-        finally { tab.Busy = false; }
+        finally { tab.Busy = false; ObserveStatus(tab); }
     }
 
     async Task ObserveAsync(SessionTab tab, SessionKey key)
@@ -173,6 +174,7 @@ public partial class MainWindow : Window
     {
         if (tab.Closing || stopping) return;
         tab.Closing = true;
+        if (tab.Session != null) notifications.Forget(tab.Session.Key);
         if (tab.Session != null) hooks.Revoke(tab.Session.Key);
         try
         {
@@ -226,7 +228,9 @@ public partial class MainWindow : Window
     }
 
     void HookSettingsClick(object sender, RoutedEventArgs e) =>
-        new HookSettingsDialog(hooks) { Owner = this }.ShowDialog();
+        SettingsDialog().ShowDialog();
+
+    HookSettingsDialog SettingsDialog() => new(hooks, options, Diagnostic(), SaveNotifications) { Owner = this };
 
     async void ClosingWindow(object? sender, CancelEventArgs e)
     {
@@ -234,6 +238,7 @@ public partial class MainWindow : Window
         e.Cancel = true;
         if (stopping) return;
         stopping = true;
+        var cleanup = StopNotificationsAsync();
         hooks.Dispose();
         await Task.Yield();
         if (canSave)
@@ -243,6 +248,7 @@ public partial class MainWindow : Window
         }
         try { await Task.WhenAll(manager.Tabs.Select(t => t.Session).OfType<TerminalSession>().Select(s => s.DisposeAsync().AsTask())); }
         catch (Exception ex) { report = ex.ToString(); }
+        await cleanup;
         Browser.Dispose();
         disposed = true;
         if (smoke)
@@ -270,7 +276,15 @@ public partial class MainWindow : Window
 
     async Task SmokeAsync()
     {
-        var settings = new HookSettingsDialog(hooks) { Owner = this };
+        var settings = SettingsDialog();
+        settings.NotificationPage.IsSelected = true;
+        settings.EnabledBox.IsChecked = false;
+        settings.EnabledBox.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+        if (options.Enabled || settings.OptionsPanel.IsEnabled || !options.Waiting)
+            throw new Exception("Notification preferences not applied");
+        settings.EnabledBox.IsChecked = true;
+        settings.EnabledBox.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+        settings.NotificationPage.IsSelected = false;
         settings.Show();
         settings.Cli.SelectedIndex = 1;
         if (settings.Confirm.IsEnabled || !settings.Scope.Text.Contains("smoke-Codex.json"))
@@ -305,7 +319,8 @@ public partial class MainWindow : Window
                 if (System.Text.Json.JsonSerializer.Deserialize<string>(lines)?.Contains("回傳中文-" + cols) == true)
                 {
                     await RemoveAsync(manager.Tabs[0]);
-                    if (manager.Active == null || manager.Tabs.Count != 2) throw new Exception("Close failed");
+                    if (manager.Active == null || manager.Tabs.Count != 2 || manager.Tabs[0].Number != 1)
+                        throw new Exception("Close or renumber failed");
                     if (Environment.GetCommandLineArgs().Contains("--cli")) await CheckCliAsync();
                     return;
                 }
@@ -332,10 +347,14 @@ public partial class MainWindow : Window
         await Expect("Waiting");
         await Browser.CoreWebView2.ExecuteScriptAsync(@"active.term.input('\r')");
         await Expect("Idle");
-        tab.UpdateActivity("Working", false);
-        tab.UpdateActivity("Idle", false);
+        manager.Foreground = () => false;
+        tab.UpdateActivity("Working", manager.IsViewing(tab));
+        tab.UpdateActivity("Idle", manager.IsViewing(tab));
         await Expect("Completed");
-        Activate(tab);
+        if (!notifications.Pending) throw new Exception("Background completion was not scheduled");
+        manager.Foreground = () => true;
+        View(tab);
+        if (notifications.Pending) throw new Exception("Viewed completion still scheduled");
         await Expect("Idle");
         var environment = hooks.Register(tab.Session!.Key, "Codex");
         async Task Fire(string name)
@@ -355,8 +374,19 @@ public partial class MainWindow : Window
         }
         await Fire("UserPromptSubmit");
         await Expect("Working");
+        string? tag = null;
+        string? content = null;
+        void Capture(string id, string title, string message) { tag = id; content = title + " " + message; }
+        notifications.Show += Capture;
+        manager.Foreground = () => false;
         await Fire("PermissionRequest");
         await Expect("Waiting");
+        notifications.Show -= Capture;
+        if (tag == null || content != "#1 Activity · Shell 等待操作" || notifications.Find(tag) != tab.Session.Key)
+            throw new Exception("Unexpected toast identity or content");
+        manager.Foreground = () => true;
+        Locate(tag);
+        if (notifications.Find(tag) != null) throw new Exception("Viewed notification still active");
         tab.UpdateActivity("Working", true);
         if (tab.DisplayStatus != "Waiting" || tab.Details.Contains("PRIVATE"))
             throw new Exception("Native signal priority or privacy failed");
