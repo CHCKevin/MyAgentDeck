@@ -69,7 +69,7 @@ Alt + 1–9 或點通知可展開並定位目標。Ctrl + Tab 與 Ctrl + Shift +
 - 套用會保留上一版備份（同目錄的 .agentdeck-backup 及相關標記）。備份和預覽可能含原有敏感設定，請勿分享。停用會撤銷接收資格，移除與還原則須另行確認。
 - Connected 表示已收到事件。個別事件仍可能不支援。若本機 HTTP 被阻擋，請查看診斷；不需要開放外部網路或停用防護。
 
-[架構與驗證範圍](docs/architecture.md) · [各 CLI 能力](docs/phase-2a-capabilities.md) · [交接](handoff.md)
+[架構與驗證範圍](docs/architecture.md) · [各 CLI 能力](docs/phase-2a-capabilities.md)
 
 ### 還原工作階段
 

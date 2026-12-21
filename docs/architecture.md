@@ -5,7 +5,7 @@
 | 範圍 | 進度 | 閱讀重點 |
 |---|---|---|
 | Phase 1 與 PR #2 | 已實作 | 終端機、工作階段、目錄補完與畫面推估 |
-| [Phase 2A 設計規格](superpowers/specs/2026-12-19-phase-2a-hook-activity-design.md) | 使用者回報測試通過，程式基準為 `2bc23cd` | 各情境的驗證範圍見[交接紀錄](../handoff.md) |
+| [Phase 2A 設計規格](superpowers/specs/2026-12-19-phase-2a-hook-activity-design.md) | 使用者回報測試通過，程式基準為 `2bc23cd` | 各 CLI 的支援範圍見[能力表](phase-2a-capabilities.md) |
 | [Phase 2B 設計規格](superpowers/specs/2026-12-19-phase-2b-notifications-design.md) | 已實作，桌面互動待驗收 | Windows Toast 與工作列提醒 |
 | [Phase 2C 設計規格](superpowers/specs/2026-12-21-phase-2c-session-grouping-design.md) | 已實作 | 側欄分組、收合、快捷鍵與定位 |
 
@@ -115,7 +115,7 @@ CLI 原生事件 → 各 CLI 轉接程式 → 本機 HTTP 接收端 → 驗證�
 - [轉接入口](../src/AgentDeck/App.xaml.cs) 在 WPF 初始化前處理 --agentdeck-hook。環境變數由 ConPTY 子程序繼承。CLI 及其子程序屬於同一信任範圍，Token 只用來隔離工作階段，不防範惡意子程序。網路預算 500 ms，外層等待 750 ms，不含程序冷啟動。
 - [設定視窗](../src/AgentDeck/HookSettingsDialog.xaml) 與 [設定管理](../src/AgentDeck.Core/HookConfigManager.cs) 支援啟停、預覽、備份與還原。Claude 使用本次 --settings，Codex 和 Antigravity 須各自確認寫入。停用後仍可能載入既有轉接命令，需另行移除。
 - 原生訊號覆蓋依版本而異，詳見 [CLI 能力紀錄](phase-2a-capabilities.md)。無輪次識別時無法完整排除同一程序內晚到事件。合成回放可驗證程式行為，仍需登入後驗證實際事件、授權、共用伺服器的環境傳遞、負載及異常終止。
-- [交接紀錄](../handoff.md) 保存執行指令、結果與待辦。原型驗證不代表整份 2A 驗收完成。
+- [README](../README.md) 提供測試指令。原型驗證不代表整份 2A 驗收完成。
 
 ## 6. Phase 2B 通知架構（已實作）
 
@@ -128,7 +128,7 @@ NotificationCoordinator 接收活動快照。NotificationPolicy 結合 Notificat
 - Sidebar 自 1 起依序編號，移除頁籤後重新編號，前九列對應 Alt + 1–9。Toast 顯示發送時的編號、工作階段名稱、CLI 類型與事件，省略工作目錄與終端機輸出。
 - 每個 SessionKey 只保留目前狀態，每次轉換產生新的 16 位十六進位隨機 Tag 作為事件識別。推估升級為原生時沿用 Tag，取消剩餘倒數，已通知則不重送。WPF 只在有待發事件時以 100 ms 間隔檢查單調時鐘。
 - 未封裝 WPF 明確初始化 Windows App Runtime 1.8，維持既有輸出目錄與 WebView2 WPF 介面。Hook 轉接入口不初始化通知。AppNotificationManager 依 Tag、程序群組清理，啟動時略過其他仍在執行的 PID。FlashWindowEx 彙整整個視窗的需求。任一管道失效僅使用其他已啟用管道。
-- Windows 點擊由本機具名 EventWaitHandle 轉送至持有 Tag 的實例。Dispatcher 再核對登記與 SessionKey。過期或無主的啟動要求直接結束。靜默探針可驗證收件、模擬轉送及清理，實際桌面行為見[交接紀錄](../handoff.md)。
+- Windows 點擊由本機具名 EventWaitHandle 轉送至持有 Tag 的實例。Dispatcher 再核對登記與 SessionKey。過期或無主的啟動要求直接結束。靜默探針可驗證收件、模擬轉送及清理，實際桌面行為仍須依[驗收矩陣](superpowers/specs/2026-12-19-phase-2b-notifications-design.md)確認。
 - 偏好以 System.Text.Json 存放在 `%LOCALAPPDATA%\AgentDeck\settings.json` 的 notifications 區段。讀取損毀時保留原檔並提示。詳見設計規格第 5 節。
 
 ## 7. Phase 2C 側欄分組（已實作）
