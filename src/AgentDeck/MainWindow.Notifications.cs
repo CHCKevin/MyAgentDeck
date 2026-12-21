@@ -9,7 +9,7 @@ namespace AgentDeck;
 public partial class MainWindow
 {
     readonly WindowsToastService toast = new();
-    readonly NotificationStore preferences = new(Path.Combine(ProfileStore.Root, "settings.json"));
+    readonly SettingsStore preferences = new(Path.Combine(ProfileStore.Root, "settings.json"));
     readonly DispatcherTimer timer = new() { Interval = TimeSpan.FromMilliseconds(100) };
     readonly List<Task> cleanupTasks = [];
     NotificationCoordinator notifications = null!;
@@ -98,10 +98,12 @@ public partial class MainWindow
     void Locate(string tag)
     {
         if (stopping || notifications.Find(tag) is not { } key || manager.Find(key) is not { Busy: false } tab) return;
-        manager.Active = tab;
+        Navigate(tab);
         if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
         Activate();
         View(tab);
+        sidebar.Reveal(tab);
+        HighlightActive();
     }
 
     async Task StopNotificationsAsync()

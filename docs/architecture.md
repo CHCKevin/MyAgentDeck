@@ -1,13 +1,13 @@
 # AgentDeck 系統架構
 
-最後核對日期為 2026-12-19。程式基準為 PR #2 與本分支 Phase 2A、2B 原型。本文件持續更新，記錄目前行為及已核准的設計決策。
+最後核對日期為 2026-12-21。程式基準為 PR #4 與本分支 Phase 2C 原型。本文件持續更新，記錄目前行為及已核准的設計決策。
 
 | 範圍 | 進度 | 閱讀重點 |
 |---|---|---|
 | Phase 1 與 PR #2 | 已實作 | 終端機、工作階段、目錄補完與畫面推估 |
 | [Phase 2A 設計規格](superpowers/specs/2026-12-19-phase-2a-hook-activity-design.md) | 使用者回報測試通過，程式基準為 `2bc23cd` | 各情境的驗證範圍見[交接紀錄](../handoff.md) |
 | [Phase 2B 設計規格](superpowers/specs/2026-12-19-phase-2b-notifications-design.md) | 已實作，桌面互動待驗收 | Windows Toast 與工作列提醒 |
-| Phase 2C | 後續規劃 | 側邊欄分群 |
+| [Phase 2C 設計規格](superpowers/specs/2026-12-21-phase-2c-session-grouping-design.md) | 已實作 | 側欄分組、收合、快捷鍵與定位 |
 
 歷史資料見 [Phase 1 規格](ref/20261218_agentdeck_phase_1_specification.md) 與 [初期架構評估](ref/20261218_agentdeck_phase_1_architecture_review.md)。建置及測試方式見 [README](../README.md)。
 
@@ -131,7 +131,15 @@ NotificationCoordinator 接收活動快照。NotificationPolicy 結合 Notificat
 - Windows 點擊由本機具名 EventWaitHandle 轉送至持有 Tag 的實例。Dispatcher 再核對登記與 SessionKey。過期或無主的啟動要求直接結束。靜默探針可驗證收件、模擬轉送及清理，實際桌面行為見[交接紀錄](../handoff.md)。
 - 偏好以 System.Text.Json 存放在 `%LOCALAPPDATA%\AgentDeck\settings.json` 的 notifications 區段。讀取損毀時保留原檔並提示。詳見設計規格第 5 節。
 
-## 7. 維護與決策紀錄
+## 7. Phase 2C 側欄分組（已實作）
+
+見[分組規格](superpowers/specs/2026-12-21-phase-2c-session-grouping-design.md)。SessionManager 保留原始集合，SessionListViewModel 依 SessionGroupPolicy 建立可見清單。切換檢視不變更終端或通知識別。
+
+- SessionTab.Status 改變時重新分類。分組只處理顯示順序，保留原始物件、群組內順序與編號。更新 ListBox 時暫停選取回寫，收合目前列不會關閉終端或清除 Active。
+- Alt + 編號讀原始集合，通知查有效 SessionKey。定位後再次檢查已讀造成的分類改變。正反向循環僅包含可見且未關閉的工作階段。
+- SettingsStore 共用 settings.json 的原子替換。sessionList.grouped 預設 false，sessionList.collapsed 預設空陣列，記錄手動收合的群組名稱。自動展開只改本次顯示。通知與清單分別保存自己的區段，損毀時提示並保留原檔。
+
+## 8. 維護與決策紀錄
 
 每次功能設計定案時更新對應章節。實作完成後，依實際程式與測試結果把已驗證部分移入現況，保留未完成項目的限制。架構修改與文件一起提交，更新核對日期、基準與下表。勿將 Token、使用者設定或暫存預覽檔納入文件。
 
@@ -145,3 +153,4 @@ NotificationCoordinator 接收活動快照。NotificationPolicy 結合 Notificat
 | 2026-12-19 | 2A 以同一個 AgentDeck.exe 作為無視窗轉接入口，依各 CLI 選擇設定範圍 | 共用部署版本，避免永久保存每次啟動的憑證 |
 | 2026-12-19 | 2B 共用前景判斷、分離通知政策與 Windows 服務 | 防止漏掉最小化期間的結果，並讓去重和取消規則可獨立測試 |
 | 2026-12-19 | 2B 以一次性隨機 Tag 取代外露轉換序號，Runtime 採手動初始化 | 同名及重排後仍可定位，通知服務失效時保留終端與 Hook 功能 |
+| 2026-12-21 | 2C 分離開啟順序和畫面順序，保存手動收合偏好 | 狀態即時變動時，固定編號、通知定位與重啟還原仍有一致的依據 |

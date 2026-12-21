@@ -24,6 +24,7 @@ public partial class MainWindow : Window
         bridge = new(Browser, manager, Handle, Error);
         hooks = new(manager, Dispatcher, smoke);
         InitializeNotifications();
+        InitializeSessionList();
     }
 
     async void LoadedWindow(object sender, RoutedEventArgs e)
@@ -91,15 +92,14 @@ public partial class MainWindow : Window
     async void CloseTab(object sender, RoutedEventArgs e) =>
         await RemoveAsync((SessionTab)((FrameworkElement)sender).DataContext);
 
-    void Selected(object sender, RoutedEventArgs e)
+    void DisplayActive()
     {
-        if (stopping) return;
-        if (List.SelectedItem is SessionTab tab && tab.Session?.Key.Generation > 0)
+        if (manager.Active is SessionTab tab && tab.Session?.Key.Generation > 0)
             Activate(tab);
         else
         {
             Browser.Visibility = Visibility.Hidden;
-            Empty.Text = List.SelectedItem == null ? "按 Ctrl + N 開啟第一個工作階段"
+            Empty.Text = manager.Active == null ? "按 Ctrl + N 開啟第一個工作階段"
                 : "工作階段尚未啟動，請在左側按右鍵選擇 Restart";
         }
     }
@@ -150,7 +150,12 @@ public partial class MainWindow : Window
             if (smoke) throw;
             if (!tab.Closing && !stopping) MessageBox.Show(this, ex.Message, "無法啟動 " + tab.Profile.Name);
         }
-        finally { tab.Busy = false; ObserveStatus(tab); }
+        finally
+        {
+            tab.Busy = false;
+            ObserveStatus(tab);
+            if (!stopping && !tab.Closing && manager.Active == tab) Navigate(tab);
+        }
     }
 
     async Task ObserveAsync(SessionTab tab, SessionKey key)
@@ -183,7 +188,11 @@ public partial class MainWindow : Window
             if (tab.Session != null) bridge.Post("dispose", tab.Session.Key);
             int index = manager.Tabs.IndexOf(tab);
             manager.Tabs.Remove(tab);
-            if (manager.Active == null) manager.Switch(Math.Min(index, manager.Tabs.Count - 1));
+            if (manager.Active == tab || manager.Active == null)
+            {
+                if (manager.Tabs.Count == 0) manager.Active = null;
+                else Navigate(manager.Tabs[Math.Min(index, manager.Tabs.Count - 1)]);
+            }
         }
         catch (Exception ex) { Error(smoke ? ex.ToString() : ex.Message); }
     }
@@ -200,10 +209,11 @@ public partial class MainWindow : Window
                     if (dialog.ShowDialog() == true) await AddAsync(dialog.Result, dialog.Launch);
                     break;
                 case "close" when manager.Active != null: await RemoveAsync(manager.Active); break;
-                case "switch" when index is >= 1 and <= 9: manager.Switch(index - 1); break;
+                case "switch" when index is >= 1 and <= 9 && index <= manager.Tabs.Count:
+                    Navigate(manager.Tabs[index - 1]);
+                    break;
                 case "next" or "prev" when manager.Tabs.Count > 0:
-                    int count = manager.Tabs.Count;
-                    manager.Switch((List.SelectedIndex + count + (action == "next" ? 1 : -1)) % count);
+                    if (sidebar.Cycle(action == "next" ? 1 : -1) is { } target) manager.Active = target;
                     break;
             }
         }
@@ -290,6 +300,7 @@ public partial class MainWindow : Window
         if (settings.Confirm.IsEnabled || !settings.Scope.Text.Contains("smoke-Codex.json"))
             throw new Exception("Hook settings isolation failed");
         settings.Close();
+        CheckGrouping();
         await CheckActivityAsync();
         await CheckFolderAsync();
         await CheckRestoreAsync();
@@ -331,6 +342,50 @@ public partial class MainWindow : Window
             "[...sessions.values()].map(s=>[s.generation,s===active,s.term.buffer.active.getLine(0)?.translateToString()])"));
     }
 
+    void CheckGrouping()
+    {
+        var profile = new Profile("同名", "Shell", Environment.CurrentDirectory, "pwsh", [], "#FFFFFF");
+        SessionTab[] tabs = [new(profile) { Status = "Working" }, new(profile) { Status = "Waiting" },
+            new(profile) { Status = "Failed" }, new(profile) { Status = "Idle" }];
+        foreach (var tab in tabs) manager.Tabs.Add(tab);
+        manager.Switch(0);
+        GroupMode.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Button.ClickEvent));
+        void Order(params int[] expected)
+        {
+            if (!List.Items.OfType<SessionTab>().Select(t => t.Number).SequenceEqual(expected))
+                throw new Exception("Wrong grouping order");
+        }
+        Order(2, 3, 1, 4);
+        List.UpdateLayout();
+        var header = (System.Windows.Controls.ListBoxItem)List.ItemContainerGenerator.ContainerFromIndex(0);
+        var button = (System.Windows.Controls.Button)System.Windows.Media.VisualTreeHelper.GetChild(header, 0);
+        button.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Button.ClickEvent));
+        Order(1, 4);
+        Handle("prev", 0);
+        if (manager.Active != tabs[3]) throw new Exception("Reverse cycle failed");
+        Handle("next", 0);
+        if (manager.Active != tabs[0]) throw new Exception("Forward cycle failed");
+        Handle("switch", 3);
+        Order(2, 3, 1, 4);
+        if (List.SelectedItem != tabs[2]) throw new Exception("Fixed number failed");
+        sidebar.Toggle(SessionGroup.Attention);
+        tabs[0].Status = "Waiting";
+        Order(1, 2, 3, 4);
+        if (manager.Active != tabs[2] || List.SelectedItem != tabs[2])
+            throw new Exception("Regrouping changed selection");
+        sidebar.Toggle(SessionGroup.Attention);
+        sidebar.Toggle(SessionGroup.Ready);
+        Order();
+        Handle("next", 0);
+        if (manager.Active != tabs[2]) throw new Exception("Empty cycle changed active tab");
+        sidebar.Toggle(SessionGroup.Ready);
+        sidebar.Toggle(SessionGroup.Attention);
+        sidebar.ToggleMode();
+        Order(1, 2, 3, 4);
+        manager.Active = null;
+        foreach (var tab in tabs) manager.Tabs.Remove(tab);
+    }
+
     async Task CheckActivityAsync()
     {
         var p = new Profile("Activity", "Shell", Environment.CurrentDirectory, "pwsh",
@@ -352,8 +407,13 @@ public partial class MainWindow : Window
         tab.UpdateActivity("Idle", manager.IsViewing(tab));
         await Expect("Completed");
         if (!notifications.Pending) throw new Exception("Background completion was not scheduled");
+        sidebar.ToggleMode();
+        sidebar.Toggle(SessionGroup.Ready);
+        sidebar.Toggle(SessionGroup.Completed);
+        manager.Active = null;
         manager.Foreground = () => true;
-        View(tab);
+        Navigate(tab);
+        if (List.SelectedItem != tab) throw new Exception("Hidden completed tab not revealed after read");
         if (notifications.Pending) throw new Exception("Viewed completion still scheduled");
         await Expect("Idle");
         var environment = hooks.Register(tab.Session!.Key, "Codex");
@@ -385,7 +445,9 @@ public partial class MainWindow : Window
         if (tag == null || content != "#1 Activity · Shell 等待操作" || notifications.Find(tag) != tab.Session.Key)
             throw new Exception("Unexpected toast identity or content");
         manager.Foreground = () => true;
+        sidebar.Toggle(SessionGroup.Attention);
         Locate(tag);
+        if (List.SelectedItem != tab) throw new Exception("Notification did not expand group");
         if (notifications.Find(tag) != null) throw new Exception("Viewed notification still active");
         tab.UpdateActivity("Working", true);
         if (tab.DisplayStatus != "Waiting" || tab.Details.Contains("PRIVATE"))
@@ -394,6 +456,7 @@ public partial class MainWindow : Window
         await Expect("Working");
         await Fire("Stop");
         await Expect("Idle");
+        sidebar.ToggleMode();
         await RemoveAsync(tab);
     }
 
