@@ -16,6 +16,8 @@
       </ToolTip>
      </Button.ToolTip>
     </Button>
+    <Button DockPanel.Dock="Right" FontFamily="Segoe MDL2 Assets" Content="&#xE713;" Background="Transparent"
+            Foreground="#B2BDD2" Padding="5" ToolTip="Hooks 設定" AutomationProperties.Name="Hooks 設定" Click="HookSettingsClick"/>
     <TextBlock FontWeight="SemiBold" FontSize="21"><Run Foreground="#64E1BC">&gt;_ </Run>AgentDeck</TextBlock>
    </DockPanel>
    <Button Name="NewButton" Content="＋  New CLI" Background="#64E1BC" Foreground="#0A2D26" FontWeight="SemiBold" IsEnabled="False" Click="NewClick" Padding="10"/>
@@ -45,7 +47,7 @@
      <StackPanel>
       <TextBlock Text="{Binding Profile.Name}" Foreground="White" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
       <TextBlock Text="{Binding Profile.WorkingDir}" Foreground="#A5B0C6" FontSize="12" Margin="0,4" TextTrimming="CharacterEllipsis"/>
-      <TextBlock FontSize="12" Foreground="#ABB6CA" ToolTip="依終端機畫面與輸入推估，請切換至工作階段確認"><Run Foreground="{Binding Profile.BadgeColor}" Text="{Binding Profile.CliType,Mode=OneWay}"/>  ·  <Run Foreground="{Binding StatusColor}" Text="{Binding Status,Mode=OneWay}"/></TextBlock>
+      <TextBlock FontSize="12" Foreground="#ABB6CA" ToolTip="{Binding Details}"><Run Foreground="{Binding Profile.BadgeColor}" Text="{Binding Profile.CliType,Mode=OneWay}"/>  ·  <Run Foreground="{Binding StatusColor}" Text="{Binding DisplayStatus,Mode=OneWay}"/></TextBlock>
      </StackPanel>
     </DockPanel>
    </DataTemplate></ListBox.ItemTemplate>
@@ -58,7 +60,7 @@
     <Button Click="CloseActive" Content="×" Background="Transparent"/>
    </StackPanel>
    <StackPanel Margin="16,10">
-    <TextBlock FontWeight="SemiBold" ToolTip="{Binding Active.Status}"><Run Foreground="{Binding Active.StatusColor}">●  </Run><Run Text="{Binding Active.Profile.Name,Mode=OneWay}"/></TextBlock>
+    <TextBlock FontWeight="SemiBold" ToolTip="{Binding Active.Details}"><Run Foreground="{Binding Active.StatusColor}">●  </Run><Run Text="{Binding Active.Profile.Name,Mode=OneWay}"/></TextBlock>
     <TextBlock Text="{Binding Active.Profile.WorkingDir}" Foreground="#93A0B9" TextTrimming="CharacterEllipsis" ToolTip="{Binding Active.Profile.WorkingDir}" FontSize="12"/>
    </StackPanel>
   </DockPanel>

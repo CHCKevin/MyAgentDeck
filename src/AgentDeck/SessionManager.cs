@@ -9,7 +9,7 @@ public partial class SessionTab(Profile initialProfile) : ObservableObject
     [ObservableProperty] Profile profile = initialProfile;
     public TerminalSession? Session { get; set; }
     public bool Busy, Closing;
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(StatusColor))]
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(StatusColor), nameof(DisplayStatus), nameof(Details))]
     string status = "未啟動";
     public string StatusColor => Status switch
     {
@@ -18,19 +18,40 @@ public partial class SessionTab(Profile initialProfile) : ObservableObject
         "Waiting" => "#FFB454",
         "Completed" => "#C5A1FF",
         "Failed" => "#FF818A",
+        "Interrupted" => "#FFDE74",
         _ => "#A5B0C6"
     };
+
+    public ActivityCoordinator Activity { get; private set; } = new();
+    public string DisplayStatus => Status == Activity.Current.State && Activity.Current.Estimated ? Status + " ≈" : Status;
+    public string Details
+    {
+        get
+        {
+            var s = Activity.Current;
+            if (Status != s.State) return Status;
+            var timing = s.Started is { } start
+                ? $"\n開始 {start:HH:mm:ss}　經過 {((s.Ended ?? DateTimeOffset.Now) - start):g}" : "";
+            var source = s.Estimated ? "終端機推估" : Profile.CliType + " Hook";
+            return $"{DisplayStatus}　{source}\n{s.Source} · {s.Updated:HH:mm:ss}{timing}";
+        }
+    }
+
+    public void ResetActivity() => Activity = new();
+
+    public void RefreshActivity()
+    {
+        if (Closing || Session?.State != SessionState.Running) return;
+        Status = Activity.Current.State == "Unknown" ? "狀態未明" : Activity.Current.State;
+        OnPropertyChanged(nameof(DisplayStatus));
+        OnPropertyChanged(nameof(Details));
+    }
 
     public void UpdateActivity(string? activity, bool visible)
     {
         if (Busy || Closing || Session?.State != SessionState.Running) return;
-        Status = activity switch
-        {
-            "Idle" when !visible && Status is "Working" or "Completed" => "Completed",
-            "Idle" or "Working" or "Waiting" => activity,
-            "Unknown" => "狀態未明",
-            _ => Status
-        };
+        Activity.Screen(activity ?? "Unknown", visible);
+        RefreshActivity();
     }
 
     public void Rename(string name)

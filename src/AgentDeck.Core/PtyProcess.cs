@@ -32,6 +32,7 @@ public sealed class PtyProcess : IAsyncDisposable
             CommandLine = launch.Args,
             Cwd = launch.Directory,
             VerbatimCommandLine = launch.Verbatim,
+            Environment = launch.ChildEnvironment ?? new Dictionary<string, string>(),
             Name = "xterm-256color",
             Cols = 100,
             Rows = 30

@@ -9,6 +9,7 @@ namespace AgentDeck;
 public partial class MainWindow : Window
 {
     readonly SessionManager manager = new();
+    readonly HookSettingsViewModel hooks;
     readonly SessionStore store = new(Path.Combine(ProfileStore.Root, "sessions.json"));
     bool canSave;
     readonly TerminalBridge bridge;
@@ -21,6 +22,7 @@ public partial class MainWindow : Window
         InitializeComponent();
         DataContext = manager;
         bridge = new(Browser, manager, Handle, Error);
+        hooks = new(manager, Dispatcher, smoke);
     }
 
     async void LoadedWindow(object sender, RoutedEventArgs e)
@@ -104,7 +106,8 @@ public partial class MainWindow : Window
     void Activate(SessionTab tab)
     {
         if (tab.Session == null) return;
-        if (tab.Status == "Completed") tab.Status = "Idle";
+        tab.Activity.View();
+        tab.RefreshActivity();
         Browser.Visibility = Visibility.Visible;
         bridge.Post("activate", tab.Session.Key);
         Browser.Focus();
@@ -131,14 +134,17 @@ public partial class MainWindow : Window
             var old = tab.Session.Key;
             if (old.Generation > 0) bridge.Post("dispose", old);
             bridge.Post("create", old with { Generation = old.Generation + 1 });
-            await tab.Session.RestartAsync();
+            hooks.Revoke(old);
+            tab.ResetActivity();
+            await tab.Session.RestartAsync((key, launch) => hooks.Prepare(p, key, launch));
             if (tab.Closing || stopping) return;
             if (manager.Active == tab) Activate(tab);
-            tab.Status = "狀態未明";
+            tab.RefreshActivity();
             _ = ObserveAsync(tab, tab.Session.Key);
         }
         catch (Exception ex)
         {
+            if (tab.Session != null) hooks.Revoke(tab.Session.Key);
             tab.Status = "Failed";
             if (smoke) throw;
             if (!tab.Closing && !stopping) MessageBox.Show(this, ex.Message, "無法啟動 " + tab.Profile.Name);
@@ -160,12 +166,14 @@ public partial class MainWindow : Window
             tab.Status = "Failed";
             Error(smoke ? ex.ToString() : ex.Message);
         }
+        finally { hooks.Revoke(key); }
     }
 
     async Task RemoveAsync(SessionTab tab)
     {
         if (tab.Closing || stopping) return;
         tab.Closing = true;
+        if (tab.Session != null) hooks.Revoke(tab.Session.Key);
         try
         {
             if (tab.Session != null) await tab.Session.DisposeAsync();
@@ -217,12 +225,16 @@ public partial class MainWindow : Window
         if (!e.IsRepeat) Handle(action, key - Key.D0);
     }
 
+    void HookSettingsClick(object sender, RoutedEventArgs e) =>
+        new HookSettingsDialog(hooks) { Owner = this }.ShowDialog();
+
     async void ClosingWindow(object? sender, CancelEventArgs e)
     {
         if (disposed) return;
         e.Cancel = true;
         if (stopping) return;
         stopping = true;
+        hooks.Dispose();
         await Task.Yield();
         if (canSave)
         {
@@ -245,7 +257,8 @@ public partial class MainWindow : Window
     {
         foreach (var name in new[] { "claude", "codex", "agy" })
         {
-            var p = new Profile(name, name, Environment.CurrentDirectory, name, ["--version"], "#FFFFFF");
+            var cli = name switch { "claude" => "Claude", "codex" => "Codex", _ => "Antigravity" };
+            var p = new Profile(name, cli, Environment.CurrentDirectory, name, ["--version"], "#FFFFFF");
             var tab = await AddAsync(p, CommandResolver.Resolve(name, p.WorkingDir, p.Args));
             await tab.Session!.Completion.WaitAsync(TimeSpan.FromSeconds(20));
             var output = await Browser.CoreWebView2.ExecuteScriptAsync(
@@ -257,6 +270,12 @@ public partial class MainWindow : Window
 
     async Task SmokeAsync()
     {
+        var settings = new HookSettingsDialog(hooks) { Owner = this };
+        settings.Show();
+        settings.Cli.SelectedIndex = 1;
+        if (settings.Confirm.IsEnabled || !settings.Scope.Text.Contains("smoke-Codex.json"))
+            throw new Exception("Hook settings isolation failed");
+        settings.Close();
         await CheckActivityAsync();
         await CheckFolderAsync();
         await CheckRestoreAsync();
@@ -308,6 +327,7 @@ public partial class MainWindow : Window
             if (tab.Status != state) throw new Exception($"Expected {state}, got {tab.Status}");
         }
         await Expect("Working");
+        if (!tab.DisplayStatus.Contains('≈')) throw new Exception("Missing estimate marker");
         await Browser.CoreWebView2.ExecuteScriptAsync(@"active.term.input('\r')");
         await Expect("Waiting");
         await Browser.CoreWebView2.ExecuteScriptAsync(@"active.term.input('\r')");
@@ -316,6 +336,33 @@ public partial class MainWindow : Window
         tab.UpdateActivity("Idle", false);
         await Expect("Completed");
         Activate(tab);
+        await Expect("Idle");
+        var environment = hooks.Register(tab.Session!.Key, "Codex");
+        async Task Fire(string name)
+        {
+            var start = new System.Diagnostics.ProcessStartInfo(Path.Combine(AppContext.BaseDirectory, "AgentDeck.exe"))
+            {
+                UseShellExecute = false, RedirectStandardInput = true, CreateNoWindow = true,
+                Arguments = "--agentdeck-hook Codex"
+            };
+            foreach (var (key, value) in environment) start.Environment[key] = value;
+            using var adapter = System.Diagnostics.Process.Start(start)!;
+            await adapter.StandardInput.WriteAsync(System.Text.Json.JsonSerializer.Serialize(new
+                { hook_event_name = name, turn_id = "synthetic", prompt = "PRIVATE" }));
+            adapter.StandardInput.Close();
+            await adapter.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(4));
+            if (adapter.ExitCode != 0) throw new Exception("Hook handler failed");
+        }
+        await Fire("UserPromptSubmit");
+        await Expect("Working");
+        await Fire("PermissionRequest");
+        await Expect("Waiting");
+        tab.UpdateActivity("Working", true);
+        if (tab.DisplayStatus != "Waiting" || tab.Details.Contains("PRIVATE"))
+            throw new Exception("Native signal priority or privacy failed");
+        await Fire("PostToolUse");
+        await Expect("Working");
+        await Fire("Stop");
         await Expect("Idle");
         await RemoveAsync(tab);
     }

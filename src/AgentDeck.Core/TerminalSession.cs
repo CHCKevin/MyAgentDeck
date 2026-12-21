@@ -47,7 +47,7 @@ public sealed class TerminalSession(Launch launch, Func<OutputBatch, Cancellatio
             && error is IOException or ObjectDisposedException or System.ComponentModel.Win32Exception;
     }
 
-    public async Task RestartAsync()
+    public async Task RestartAsync(Func<SessionKey, Launch, Launch>? prepare = null)
     {
         if (!await gate.WaitAsync(0)) return;
         try
@@ -57,7 +57,8 @@ public sealed class TerminalSession(Launch launch, Func<OutputBatch, Cancellatio
             Key = Key with { Generation = Key.Generation + 1 };
             ExitCode = null;
             state = SessionState.Starting;
-            current = await PtyProcess.StartAsync(launch, lifetime.Token);
+            var configured = prepare?.Invoke(Key, launch) ?? launch;
+            current = await PtyProcess.StartAsync(configured, lifetime.Token);
             output = new();
             state = SessionState.Running;
             completion = ObserveAsync(current, Key, output.Token);

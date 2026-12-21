@@ -1,6 +1,9 @@
 namespace AgentDeck.Core;
 
-public record Launch(string App, string[] Args, string Directory, bool Verbatim = false);
+public record Launch(string App, string[] Args, string Directory, bool Verbatim = false)
+{
+    public IDictionary<string, string>? ChildEnvironment { get; init; }
+}
 
 public static class CommandResolver
 {
