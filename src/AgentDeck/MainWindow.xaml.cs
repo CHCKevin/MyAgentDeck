@@ -361,7 +361,7 @@ public partial class MainWindow : Window
     {
         var p = new Profile("Codex CLI", "Codex", @"D:\working\Utility\", "codex", [], "#59DBAD");
         var tab = new SessionTab(p);
-        if (tab.Title != "Codex (Utility)" || new SessionTab(p with { Name = "Review" }).Title != "Codex (Review)")
+        if (tab.Title != "Utility" || new SessionTab(p with { Name = "Review" }).Title != "Review")
             throw new Exception("Legacy session naming failed");
         var dir = Directory.CreateTempSubdirectory();
         try
@@ -370,13 +370,13 @@ public partial class MainWindow : Window
             tab.Rename("  Codex CLI  ");
             store.Save([tab]);
             tab = new SessionTab(store.Load().Single());
-            if (tab.Title != "Codex (Codex CLI)") throw new Exception("Explicit label lost");
+            if (tab.Title != "Codex CLI") throw new Exception("Explicit label lost");
             tab.Rename("   ");
             store.Save([tab]);
             tab = new SessionTab(store.Load().Single());
-            if (tab.Title != "Codex (Utility)" || !tab.Details.Contains(p.WorkingDir)
+            if (tab.Title != "Utility" || !tab.Details.StartsWith("Codex (Utility)\n" + p.WorkingDir)
                 || tab.Profile.Name.Contains("Utility")) throw new Exception("Name reset or privacy failed");
-            if (new SessionTab(p with { WorkingDir = @"D:\" }).Title != "Codex (D:)")
+            if (new SessionTab(p with { WorkingDir = @"D:\" }).Title != "D:")
                 throw new Exception("Root directory title failed");
         }
         finally { dir.Delete(true); }
@@ -396,7 +396,22 @@ public partial class MainWindow : Window
                 throw new Exception("Wrong grouping order");
         }
         Order(2, 3, 1, 4);
+        var column = ((System.Windows.Controls.Grid)Content).ColumnDefinitions[0];
+        var width = column.Width;
+        column.Width = new GridLength(column.MinWidth);
+        tabs[0].Rename("MyAgentDeck-Very-Long-Project-Name");
         List.UpdateLayout();
+        var row = (System.Windows.Controls.ListBoxItem)List.ItemContainerGenerator.ContainerFromItem(tabs[0]);
+        var border = (System.Windows.Controls.Border)row.Template.FindName("Row", row);
+        var presenter = (System.Windows.Controls.ContentPresenter)border.Child;
+        var template = (System.Windows.DataTemplate)List.FindResource(new DataTemplateKey(typeof(SessionTab)));
+        var title = (System.Windows.Controls.TextBlock)template.FindName("SessionTitle", presenter);
+        var status = (System.Windows.Controls.TextBlock)template.FindName("SessionStatus", presenter);
+        var line = string.Concat(status.Inlines.OfType<System.Windows.Documents.Run>().Select(run => run.Text));
+        if (title.Text != tabs[0].Title || title.ActualWidth <= 0 || line != "Shell · Working"
+            || status.ActualWidth <= 0 || status.ActualHeight > 22)
+            throw new Exception($"Compact session layout failed: '{title.Text}' {title.ActualWidth}, '{line}' {status.ActualWidth}x{status.ActualHeight}");
+        column.Width = width;
         var header = (System.Windows.Controls.ListBoxItem)List.ItemContainerGenerator.ContainerFromIndex(0);
         var button = (System.Windows.Controls.Button)System.Windows.Media.VisualTreeHelper.GetChild(header, 0);
         button.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Button.ClickEvent));

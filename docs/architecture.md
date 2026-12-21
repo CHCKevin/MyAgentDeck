@@ -143,7 +143,7 @@ NotificationCoordinator 接收活動快照。NotificationPolicy 結合 Notificat
 
 依[設計規格](superpowers/specs/2026-12-21-dark-theme-session-layout-design.md)，各 WPF Window 明確引用 App.xaml 的 DeckWindow，DarkControls.xaml 提供選單、選項、捲軸與提示樣式。應用程式錯誤由 ErrorDialog 顯示。標題列向 DWM 請求深色，高對比模式保留系統設定。終端機保留原有 ANSI 顏色。
 
-- SessionTab.Title 供兩行清單顯示，Details 提供完整路徑及可用的狀態來源、時間。移除終端上方列後沿用側欄關閉與 Ctrl + W。
+- SessionTab.Title 僅包含自訂名稱或專案目錄末段。第二行分別繫結 Profile.CliType 與 DisplayStatus，保留 CLI 識別色和狀態色。Details 提供 CLI、完整名稱、路徑及可用的狀態來源與時間。關閉沿用側欄 × 與 Ctrl + W。
 - sessions.json 的 useDirectoryName 為可選欄位。true 表示畫面取工作目錄末段，false 表示使用明確輸入的 Name。舊檔未提供時，以內建名稱或 CLI 類型視為預設，其他名稱保留。空白重設後 Name 回到範本預設名稱，通知仍讀 Name，不會自動帶入工作目錄。
 
 ## 9. 維護與決策紀錄
@@ -163,3 +163,4 @@ NotificationCoordinator 接收活動快照。NotificationPolicy 結合 Notificat
 | 2026-12-21 | 2C 分離開啟順序和畫面順序，保存手動收合偏好 | 狀態即時變動時，固定編號、通知定位與重啟還原仍有一致的依據 |
 | 2026-12-21 | Codex 畫面推估在 › 上方最多六個非空行辨識計時與中斷提示，遇上一輪輸入或 Worked for 即停止 | 避免 Tip 與工具進度遮住執行訊號，保留等待操作與原生事件優先權 |
 | 2026-12-21 | 工作階段採兩行與明確的自動命名選項 | 保留原始編號與通知隱私，釋放終端空間並支援空白還原 |
+| 2026-12-21 | 第一行只放名稱與編號，CLI 移到第二行狀態前 | 增加長專案名稱的可見字數，保留 CLI 與狀態的辨識色 |

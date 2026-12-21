@@ -62,12 +62,13 @@
    </Style>
    <DataTemplate DataType="{x:Type local:SessionTab}">
     <DockPanel>
-     <Button DockPanel.Dock="Right" Content="×" Click="CloseTab" Background="Transparent" Padding="6" Foreground="#B2BDD2" AutomationProperties.Name="關閉工作階段"/>
      <TextBlock DockPanel.Dock="Left" Foreground="#82B3FF" Margin="0,0,8,0" Text="{Binding Number, StringFormat='#{0}'}"/>
      <StackPanel>
-      <TextBlock Text="{Binding Title}" Foreground="#F1F5FC" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
-      <TextBlock Margin="0,3,0,0" FontSize="12" Foreground="{Binding StatusColor}" TextTrimming="CharacterEllipsis"
-                 Text="{Binding DisplayStatus,StringFormat='●  {0}'}"/>
+      <DockPanel>
+       <Button DockPanel.Dock="Right" Content="×" Click="CloseTab" Background="Transparent" Padding="6,0" Foreground="#B2BDD2" AutomationProperties.Name="關閉工作階段"/>
+       <TextBlock Name="SessionTitle" Text="{Binding Title}" Foreground="#F1F5FC" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+      </DockPanel>
+      <TextBlock Name="SessionStatus" Margin="0,3,0,0" FontSize="12" Foreground="#ABB6CA" TextTrimming="CharacterEllipsis"><Run Foreground="{Binding Profile.BadgeColor}" Text="{Binding Profile.CliType,Mode=OneWay}"/> · <Run Foreground="{Binding StatusColor}" Text="{Binding DisplayStatus,Mode=OneWay}"/></TextBlock>
      </StackPanel>
     </DockPanel>
    </DataTemplate>

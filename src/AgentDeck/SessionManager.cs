@@ -8,7 +8,7 @@ public partial class SessionTab(Profile initialProfile) : ObservableObject
 {
     [ObservableProperty, NotifyPropertyChangedFor(nameof(Title), nameof(Details))]
     Profile profile = initialProfile;
-    public string Title => $"{Profile.CliType} ({(Profile.CustomName.Length == 0 ? Profile.DirectoryLabel : Profile.CustomName)})";
+    public string Title => Profile.CustomName.Length == 0 ? Profile.DirectoryLabel : Profile.CustomName;
     [ObservableProperty] int number;
     public TerminalSession? Session { get; set; }
     public bool Busy, Closing;
@@ -32,7 +32,7 @@ public partial class SessionTab(Profile initialProfile) : ObservableObject
         get
         {
             var s = Activity.Current;
-            var heading = $"{Title}\n{Profile.WorkingDir}\n";
+            var heading = $"{Profile.CliType} ({Title})\n{Profile.WorkingDir}\n";
             if (Status != s.State && !(Status == "狀態未明" && s.State == "Unknown")) return heading + Status;
             var timing = s.Started is { } start
                 ? $"\n開始 {start:HH:mm:ss}　經過 {((s.Ended ?? DateTimeOffset.Now) - start):g}" : "";

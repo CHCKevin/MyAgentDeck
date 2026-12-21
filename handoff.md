@@ -88,3 +88,4 @@ Get-Content src/AgentDeck/bin/Release/net8.0-windows/smoke.log
 - Dark UI 1　Profile 新增可選 useDirectoryName，保留舊自訂名稱。兩行顯示與空白重設已建置。
 - Dark UI 2　深色視窗、選單、捲軸及兩行側欄已完成。檢視 WPF 渲染與窄側欄長名稱，選取列各狀態最低對比 5.35:1。
 - Dark UI 3　Release test-dark-ui 建置 0 警告、0 錯誤。WPF --smoke --cli PASS，驗證舊名稱、留白重設、重載、下拉選單、停用樣式、分組與終端操作。核心 --cli --agy 及 5 個終端測試通過。待人工核對 OS 標題列及不同 DPI。本次提交包含 AGENTS.md 測試目錄規則，原始截圖保留於本機。
+- Dark UI 4　依使用者確認調整第一行為專案或自訂名稱，第二行為 CLI · 狀態。保留完整 Tooltip 與空白還原。test-dark-ui Release 0 警告 0 錯誤，桌面 --smoke --cli、分組與通知測試通過，含最窄側欄長名稱與分色文字檢查。本次調整與深色介面一併送審。
