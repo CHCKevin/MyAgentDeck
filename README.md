@@ -1,7 +1,7 @@
 # MyAgentDeck
 多 AI CLI 統一管理桌面工具
 
-## Phase 2C 桌面原型
+## AgentDeck 桌面原型
 
 [修訂規格](docs/ref/20261218_agentdeck_phase_1_specification.md) · [原始架構評估](docs/ref/20261218_agentdeck_phase_1_architecture_review.md)
 
@@ -18,6 +18,12 @@ dotnet run --project src/AgentDeck
 首次啟動會建立 `%LOCALAPPDATA%\AgentDeck\profiles.json`。每次開啟新增對話框時重讀設定。預設檔位於 [profiles.default.json](src/AgentDeck/profiles.default.json)。啟動前請確認指令與目錄可信。
 
 在「工作目錄」輸入 `D:\worki`，或使用預設 Profile 時直接輸入 `worki`，即可看到符合的本機資料夾。按 ↑／↓ 選取，再按 Tab 或 Enter 補完，也可直接點選。補完後可繼續輸入下一層。Esc 收起清單，沒有符合項目時 Tab 會移到下一欄。
+
+### 深色介面與工作階段名稱
+
+側欄第一行顯示編號與 CLI 名稱，例如工作目錄為 `D:\working\Utility\` 時顯示 **Codex (Utility)**。新增時填入自訂名稱，或按右鍵選 Rename 改為 Review，就會顯示 **Codex (Review)**。清空名稱或只填空格後儲存，即可恢復目錄名稱。此選擇會隨工作階段保存。
+
+第二行顯示狀態。將滑鼠移到該列可查看完整名稱、工作目錄與可用的來源和時間。終端機上方不再重複顯示這些資訊。使用側欄的 × 或 Ctrl + W 關閉工作階段。
 
 ### 工作階段狀態
 

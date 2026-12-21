@@ -4,7 +4,32 @@ using System.Text.RegularExpressions;
 
 namespace AgentDeck;
 
-public record Profile(string Name, string CliType, string WorkingDir, string Command, string[] Args, string BadgeColor);
+public record Profile(string Name, string CliType, string WorkingDir, string Command, string[] Args, string BadgeColor,
+    bool? UseDirectoryName = null)
+{
+    // Older sessions stored the template name and user label in the same field.
+    string DefaultName => CliType switch
+    {
+        "Codex" => "Codex CLI", "Claude" => "Claude Code", "Antigravity" => "Antigravity CLI",
+        "Shell" => "PowerShell", "Custom" => "自訂", _ => CliType
+    };
+
+    internal string CustomName => (UseDirectoryName ?? (Name == DefaultName || Name == CliType)) ? "" : Name;
+
+    internal string DirectoryLabel
+    {
+        get
+        {
+            var path = WorkingDir.TrimEnd('\\', '/');
+            var leaf = Path.GetFileName(path);
+            return string.IsNullOrEmpty(leaf) ? path : leaf;
+        }
+    }
+
+    public Profile WithLabel(string label) => string.IsNullOrWhiteSpace(label)
+        ? this with { Name = DefaultName, UseDirectoryName = true }
+        : this with { Name = label.Trim(), UseDirectoryName = false };
+}
 
 static class ProfileStore
 {

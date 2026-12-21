@@ -1,10 +1,14 @@
 # AgentDeck 開發交接
 
+## 目前接手點 · 深色介面與工作階段清單
+
+2026-12-21 從 6b0d308 建立 feature/dark-theme-session-layout。使用者核准[設計](docs/superpowers/specs/2026-12-21-dark-theme-session-layout-design.md)，直接依[計畫](docs/superpowers/plans/2026-12-21-dark-theme-session-layout.md)開發。測試輸出限 bin/test-dark-ui/，進度見檔末。
+
 ## Phase 2C 開發紀錄
 
 2026-12-21 PR #4 已合併。從最新 develop 的 8e442ae 建立 feature/phase-2c-session-grouping。已確認[分組規格](docs/superpowers/specs/2026-12-21-phase-2c-session-grouping-design.md)及直接開發，依[計畫](docs/superpowers/plans/2026-12-21-phase-2c-session-grouping.md)執行。最新進度見檔末。已授權獨立送審 2C。
 
-## 目前接手點 · Codex 狀態修正（2026-12-21）
+## Codex 狀態修正（2026-12-21）
 
 2C 已合併 [PR #5](https://github.com/CHCKevin/MyAgentDeck/pull/5)。fix/codex-activity-detection 從 develop 的 8e442ae 分出。截圖中 Tip 隔開 Working 與輸入框，原本只檢查上一行而誤報 Idle。新增有範圍限制的計時狀態辨識，重測指令為 `node --test tests/terminal/activity.test.cjs`。截圖保留本機，無須納入 Git。使用者已確認修正版狀態正確，分支已同步至 bb1a210。
 
@@ -81,3 +85,6 @@ Get-Content src/AgentDeck/bin/Release/net8.0-windows/smoke.log
 - 2C-1　分類、缺檔預設、通知和側欄偏好交錯寫入、損毀設定保護通過 --grouping。
 - 2C-2　側欄分組、收合、偏好、Alt 定位、Ctrl 循環與通知定位接線完成，Release 建置 0 警告 0 錯誤。
 - 2C-3　Debug、Release 皆 0 警告 0 錯誤。Release --smoke --cli PASS（群組按鈕、收合、正反切換、同名編號、已讀移組、模擬通知定位、Hooks 與三款 CLI）。核心 --cli --agy 全數通過。README 與架構已更新。下一步人工檢視窄側欄、實際 Toast 點擊、重啟後偏好及終端輸入焦點。Codex 畫面推估誤判另開修正分支。
+- Dark UI 1　Profile 新增可選 useDirectoryName，保留舊自訂名稱。兩行顯示與空白重設已建置。
+- Dark UI 2　深色視窗、選單、捲軸及兩行側欄已完成。檢視 WPF 渲染與窄側欄長名稱，選取列各狀態最低對比 5.35:1。
+- Dark UI 3　Release test-dark-ui 建置 0 警告、0 錯誤。WPF --smoke --cli PASS，驗證舊名稱、留白重設、重載、下拉選單、停用樣式、分組與終端操作。核心 --cli --agy 及 5 個終端測試通過。待人工核對 OS 標題列及不同 DPI。本次提交包含 AGENTS.md 測試目錄規則，原始截圖保留於本機。

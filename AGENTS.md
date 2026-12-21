@@ -6,6 +6,12 @@
 - 上一階段 PR 合併後，先同步最新的 `origin/develop`，再從更新後的 `develop` 建立 `feature/<功能說明>`。不得從尚未合併的功能分支開下一階段。
 - 送 PR 前核對相對於 `origin/develop` 的提交與檔案差異，只納入本階段變更。保留既有未提交工作，依使用者授權推送、送 PR 及合併。
 
+## 測試建置與清理
+
+- 測試建置一律放在各專案的 `bin/test-<代號>/`。功能分支使用階段代號，例如 `test-2b`、`test-3c`。修正分支使用 `test-bugXXfix`，XX 採問題編號，無編號時使用簡短描述，例如 `test-bug-codex-idle-fix`。
+- 例如 `dotnet build AgentDeck.sln -c Release -p:OutputPath=bin/test-3c/`。直接從該目錄啟動測試執行檔或 DLL，讓 smoke 與通知探針的記錄檔也留在同一目錄。不要覆蓋既有 Debug、Release 或註冊為 Hook 的執行檔。
+- 清理前核對目標代號、完整路徑及使用狀態，只刪除已確認不再使用的測試目錄，保留正式輸出與使用者資料。
+
 ## 設計與文件
 
 - 開發新功能、修改行為或調整設定前，先讀取 [專案架構](docs/architecture.md)，使用 `superpowers:brainstorming` 釐清目標、比較方案並分段確認設計。取得使用者核准後才能實作。

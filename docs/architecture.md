@@ -1,6 +1,6 @@
 # AgentDeck 系統架構
 
-最後核對日期為 2026-12-21。程式基準為 PR #4 與本分支 Phase 2C 原型。本文件持續更新，記錄目前行為及已核准的設計決策。
+最後核對日期為 2026-12-21。程式基準為 PR #6 與本分支的深色介面。本文件持續更新，記錄目前行為及已核准的設計決策。
 
 | 範圍 | 進度 | 閱讀重點 |
 |---|---|---|
@@ -139,7 +139,14 @@ NotificationCoordinator 接收活動快照。NotificationPolicy 結合 Notificat
 - Alt + 編號讀原始集合，通知查有效 SessionKey。定位後再次檢查已讀造成的分類改變。正反向循環僅包含可見且未關閉的工作階段。
 - SettingsStore 共用 settings.json 的原子替換。sessionList.grouped 預設 false，sessionList.collapsed 預設空陣列，記錄手動收合的群組名稱。自動展開只改本次顯示。通知與清單分別保存自己的區段，損毀時提示並保留原檔。
 
-## 8. 維護與決策紀錄
+## 8. 深色介面與工作階段名稱
+
+依[設計規格](superpowers/specs/2026-12-21-dark-theme-session-layout-design.md)，各 WPF Window 明確引用 App.xaml 的 DeckWindow，DarkControls.xaml 提供選單、選項、捲軸與提示樣式。應用程式錯誤由 ErrorDialog 顯示。標題列向 DWM 請求深色，高對比模式保留系統設定。終端機保留原有 ANSI 顏色。
+
+- SessionTab.Title 供兩行清單顯示，Details 提供完整路徑及可用的狀態來源、時間。移除終端上方列後沿用側欄關閉與 Ctrl + W。
+- sessions.json 的 useDirectoryName 為可選欄位。true 表示畫面取工作目錄末段，false 表示使用明確輸入的 Name。舊檔未提供時，以內建名稱或 CLI 類型視為預設，其他名稱保留。空白重設後 Name 回到範本預設名稱，通知仍讀 Name，不會自動帶入工作目錄。
+
+## 9. 維護與決策紀錄
 
 每次功能設計定案時更新對應章節。實作完成後，依實際程式與測試結果把已驗證部分移入現況，保留未完成項目的限制。架構修改與文件一起提交，更新核對日期、基準與下表。勿將 Token、使用者設定或暫存預覽檔納入文件。
 
@@ -155,3 +162,4 @@ NotificationCoordinator 接收活動快照。NotificationPolicy 結合 Notificat
 | 2026-12-19 | 2B 以一次性隨機 Tag 取代外露轉換序號，Runtime 採手動初始化 | 同名及重排後仍可定位，通知服務失效時保留終端與 Hook 功能 |
 | 2026-12-21 | 2C 分離開啟順序和畫面順序，保存手動收合偏好 | 狀態即時變動時，固定編號、通知定位與重啟還原仍有一致的依據 |
 | 2026-12-21 | Codex 畫面推估在 › 上方最多六個非空行辨識計時與中斷提示，遇上一輪輸入或 Worked for 即停止 | 避免 Tip 與工具進度遮住執行訊號，保留等待操作與原生事件優先權 |
+| 2026-12-21 | 工作階段採兩行與明確的自動命名選項 | 保留原始編號與通知隱私，釋放終端空間並支援空白還原 |
