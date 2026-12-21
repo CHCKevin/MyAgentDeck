@@ -46,3 +46,30 @@ test('rendered viewport returns to Idle once the progress row disappears', async
         assert.deepEqual(events, ['Working', 'Idle']);
     } finally { monitor.dispose(); }
 });
+
+const command = '⠿ Running command... 1s';
+const agy = (progress, footer = 'esc to cancel    auto · Gemini Neon') =>
+    detectActivity([...progress, '└ Tip: Use /skills', '────', '>', '────', footer], '>');
+
+test('Antigravity keeps its input visible while running a command', () => {
+    assert.equal(agy(['○ Running (git status -sb)', command]), 'Working');
+    assert.equal(agy(['⠋ Running command… 1m 05s']), 'Working');
+});
+
+test('Antigravity starts working before the command timer appears', () => {
+    const starting = '⠿ Running command...';
+    assert.equal(agy(['● Running (git status -sb)', starting, '└ Tip: Press esc to interrupt generation.']), 'Working');
+    assert.equal(agy(['Running command…']), 'Working');
+    assert.equal(agy([starting], 'esc to cancel · enter to confirm'), 'Waiting');
+    assert.equal(agy([starting], 'auto'), 'Idle');
+    assert.equal(agy([starting, '> next turn']), 'Idle');
+    assert.equal(agy([]), 'Idle');
+});
+
+test('Antigravity requires current progress and a cancel footer, with Waiting first', () => {
+    assert.equal(agy([command], 'esc to cancel · enter to confirm'), 'Waiting');
+    assert.equal(agy([command], 'auto'), 'Idle');
+    assert.equal(agy([command, '> next turn']), 'Idle');
+    assert.equal(agy(['Ran 6 commands']), 'Idle');
+    assert.equal(agy([], 'auto'), 'Idle');
+});

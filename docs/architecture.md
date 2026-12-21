@@ -171,3 +171,4 @@ Build-AgentDeck.ps1 注入 FileVersion 及 InformationalVersion，核對 EXE 與
 | 2026-12-21 | 工作階段採兩行與明確的自動命名選項 | 保留原始編號與通知隱私，釋放終端空間並支援空白還原 |
 | 2026-12-21 | 第一行只放名稱與編號，CLI 移到第二行狀態前 | 增加長專案名稱的可見字數，保留 CLI 與狀態的辨識色 |
 | 2026-12-21 | 本機交付才取號，測試與正式版共用當日流水號 | 支援提交前交付，維持一般編譯及自動測試不消耗版號 |
+| 2026-12-21 | Antigravity 畫面推估須同時看到 > 下方的 esc to cancel 與上方六個非空行內的 Running command... 或 Running command…，計時可省略，遇前一個提示列即停止 | 指令剛啟動尚未顯示秒數時也判為 Working，保留 Waiting 優先權 |
