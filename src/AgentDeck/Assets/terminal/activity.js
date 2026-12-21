@@ -14,6 +14,16 @@ function hasCodexProgress(lines, promptIndex) {
     return false;
 }
 
+function hasAntigravityProgress(lines, promptIndex) {
+    if (!lines.slice(promptIndex + 1).some(line => /^esc to cancel\b/i.test(line))) return false;
+    for (let i = promptIndex - 1; i >= Math.max(0, promptIndex - 6); --i) {
+        if (/^[❯›>](?:\s|$)/.test(lines[i])) break;
+        if (/^(?:\S+\s+)?Running command(?:\.{3}|…)(?:\s*(?:\d+h\s*)?(?:\d+m\s*)?\d+(?:\.\d+)?s)?$/i.test(lines[i]))
+            return true;
+    }
+    return false;
+}
+
 // Inspect the rendered viewport, never scrollback or raw ANSI fragments.
 function detectActivity(lines, cursor) {
     if (/^(?:PS [^\n>]*>|[a-z]:\\[^>]*>)/i.test(cursor)) return 'Idle';
@@ -27,6 +37,8 @@ function detectActivity(lines, cursor) {
     if (/esc to (?:interrupt|stop)|ctrl\+c to (?:interrupt|stop)|(?:working|thinking|generating|processing|思考中|執行中)(?:…|\.{3})/i.test(bottom))
         return 'Working';
     if (lastPrompt >= 0 && lines[lastPrompt].startsWith('›') && hasCodexProgress(lines, lastPrompt))
+        return 'Working';
+    if (lastPrompt >= 0 && lines[lastPrompt].startsWith('>') && hasAntigravityProgress(lines, lastPrompt))
         return 'Working';
     return atPrompt ? 'Idle' : 'Unknown';
 }
