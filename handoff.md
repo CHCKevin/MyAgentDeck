@@ -1,12 +1,16 @@
 # AgentDeck 開發交接
 
+## 目前接手點 · Phase 2C
+
+2026-12-21 PR #4 已合併。從最新 develop 的 8e442ae 建立 feature/phase-2c-session-grouping。已確認[分組規格](docs/superpowers/specs/2026-12-21-phase-2c-session-grouping-design.md)及直接開發，依[計畫](docs/superpowers/plans/2026-12-21-phase-2c-session-grouping.md)執行。最新進度見檔末。已授權獨立送審 2C。
+
 ## 2026-12-21 分支流程決議
 
 採用 [AGENTS.md](AGENTS.md) 的依序合併流程。2A 實際分支為 `feature/phase-2a-architecture`，末端為 `4117b41`。先將 2A 合併至 `develop`。現有 2B 已提前分支，保留其設計提交與未提交成果，待測試確認並提交後同步最新 `develop`，確認 PR 差異只含 2B。2B 合併後才從更新的 `develop` 開 2C。
 
 2026-12-19 · 分支 `feature/phase-2b-notifications`，從 Phase 2A 的 `4117b41` 分出。建立時本機 develop 尚未包含 2A。先讀 [AGENTS.md](AGENTS.md)、[架構](docs/architecture.md) 與 [Phase 2B 設計規格](docs/superpowers/specs/2026-12-19-phase-2b-notifications-design.md)。
 
-## 目前接手點：Phase 2B 已實作，待桌面互動驗收
+## Phase 2B 歷史紀錄與人工驗收項目
 
 已依[設計](docs/superpowers/specs/2026-12-19-phase-2b-notifications-design.md)及[實作計畫](docs/superpowers/plans/2026-12-19-phase-2b-notifications.md)完成六段開發。測試結果見本檔末尾。
 
@@ -70,3 +74,6 @@ Get-Content src/AgentDeck/bin/Release/net8.0-windows/smoke.log
 - 2B-5　通知設定、側欄編號、Hooks 與推估共用前景判斷已接上。桌面 smoke PASS，確認總開關連動、Hooks 頁及關閉後重編。
 - 2B-6　Debug、Release 建置皆 0 警告 0 錯誤。Release --smoke --cli PASS，包含模擬失焦、已讀取消、合成 Hook 內容檢查與 Locate。核心 --cli --agy 全部通過（含通知、Hooks、pwsh、agy、codex、claude、重啟、背壓與 Unicode、EOF、關閉）。--toast-probe 回報 routed=True、present=True、removed=True。
 2026-12-21 已推送 2A 並建立 [PR #3](https://github.com/CHCKevin/MyAgentDeck/pull/3)，已合併至 develop（6934a8b）。2B 以此版本為基準獨立送審，Release 建置及 --notifications 重測通過。
+- 2C-1　分類、缺檔預設、通知和側欄偏好交錯寫入、損毀設定保護通過 --grouping。
+- 2C-2　側欄分組、收合、偏好、Alt 定位、Ctrl 循環與通知定位接線完成，Release 建置 0 警告 0 錯誤。
+- 2C-3　Debug、Release 皆 0 警告 0 錯誤。Release --smoke --cli PASS（群組按鈕、收合、正反切換、同名編號、已讀移組、模擬通知定位、Hooks 與三款 CLI）。核心 --cli --agy 全數通過。README 與架構已更新。下一步人工檢視窄側欄、實際 Toast 點擊、重啟後偏好及終端輸入焦點。Codex 畫面推估誤判另開修正分支。

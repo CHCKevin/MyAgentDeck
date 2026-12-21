@@ -1,7 +1,7 @@
 # MyAgentDeck
 多 AI CLI 統一管理桌面工具
 
-## Phase 2B 桌面原型
+## Phase 2C 桌面原型
 
 [修訂規格](docs/ref/20261218_agentdeck_phase_1_specification.md) · [原始架構評估](docs/ref/20261218_agentdeck_phase_1_architecture_review.md)
 
@@ -22,6 +22,14 @@ dotnet run --project src/AgentDeck
 ### 工作階段狀態
 
 側邊欄以原生 Hooks 與終端機畫面判斷活動。Working 表示工作中，Waiting 表示需要操作。背景本輪完成會顯示 Completed，切回後轉為 Idle。Failed 與 Interrupted 保留至下一輪。≈ 表示推估，滑鼠移到狀態可看來源與時間。程序退出則顯示 Exited 與退出碼。
+
+### 側欄分組
+
+首次依開啟順序顯示。按側欄「狀態分組」後，工作階段會依狀態即時移入「需要注意」、「執行中」、「已完成」、「待命」或「未啟動／已結束」。每組內維持原順序，空組自動隱藏。按「依開啟順序」可切回一般清單。
+
+點群組標題可收合或展開。重新啟動會沿用上次的模式及手動收合偏好。新進入 Waiting 或 Failed 會自動展開「需要注意」。分組移動不改變編號，關閉工作階段仍會重新編號。
+
+Alt + 1–9 或點通知可展開並定位目標。Ctrl + Tab 與 Ctrl + Shift + Tab 依畫面順序循環，只切換未收合的工作階段。全部收合時保留目前選取。
 
 ### 工作階段通知
 

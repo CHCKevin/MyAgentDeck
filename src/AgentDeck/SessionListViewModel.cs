@@ -1,0 +1,112 @@
+using System.ComponentModel;
+using AgentDeck.Core;
+
+namespace AgentDeck;
+
+internal sealed record GroupHeader(SessionGroup Group, int Count, bool Collapsed)
+{
+    public string Label => Group switch
+    {
+        SessionGroup.Attention => "需要注意",
+        SessionGroup.Running => "執行中",
+        SessionGroup.Completed => "已完成",
+        SessionGroup.Ready => "待命",
+        _ => "未啟動／已結束"
+    };
+    public string Arrow => Collapsed ? "▸" : "▾";
+}
+
+internal sealed class SessionListViewModel
+{
+    readonly SessionManager manager;
+    readonly HashSet<SessionGroup> collapsed;
+    readonly HashSet<SessionGroup> preferred;
+    readonly Dictionary<SessionTab, SessionGroup> groups = [];
+    public bool Grouped { get; private set; }
+    public object[] Rows { get; private set; } = [];
+    public event Action? Changed;
+    public event Action<SessionListSettings>? Save;
+
+    public SessionListViewModel(SessionManager manager, SessionListSettings settings)
+    {
+        this.manager = manager;
+        Grouped = settings.Grouped;
+        collapsed = [.. settings.Collapsed];
+        preferred = [.. settings.Collapsed];
+        manager.Tabs.CollectionChanged += (_, _) => Sync();
+        Sync();
+    }
+
+    void Sync()
+    {
+        foreach (var tab in groups.Keys.Except(manager.Tabs).ToArray())
+        {
+            tab.PropertyChanged -= StatusChanged;
+            groups.Remove(tab);
+        }
+        foreach (var tab in manager.Tabs)
+            if (groups.TryAdd(tab, SessionGroupPolicy.Classify(tab.Status)))
+                tab.PropertyChanged += StatusChanged;
+        Refresh();
+    }
+
+    void StatusChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (sender is not SessionTab tab || e.PropertyName != nameof(SessionTab.Status)) return;
+        var next = SessionGroupPolicy.Classify(tab.Status);
+        var previous = groups[tab];
+        groups[tab] = next;
+        bool expanded = next == SessionGroup.Attention && collapsed.Remove(next);
+        if (Grouped && (expanded || next != previous)) Refresh();
+    }
+
+    public void ToggleMode()
+    {
+        Grouped = !Grouped;
+        CommitView();
+    }
+
+    public void Toggle(SessionGroup group)
+    {
+        if (collapsed.Remove(group)) preferred.Remove(group);
+        else { collapsed.Add(group); preferred.Add(group); }
+        CommitView();
+    }
+
+    void CommitView()
+    {
+        Refresh();
+        Save?.Invoke(new(Grouped, preferred.Order().ToArray()));
+    }
+
+    public void Reveal(SessionTab tab)
+    {
+        if (Grouped && groups.TryGetValue(tab, out var group) && collapsed.Remove(group)) Refresh();
+    }
+
+    public SessionTab? Cycle(int direction)
+    {
+        var visible = Rows.OfType<SessionTab>().Where(t => !t.Closing).ToArray();
+        if (visible.Length == 0) return null;
+        int index = Array.IndexOf(visible, manager.Active);
+        if (index < 0) return direction > 0 ? visible[0] : visible[^1];
+        return visible[(index + visible.Length + direction) % visible.Length];
+    }
+
+    void Refresh()
+    {
+        if (!Grouped) Rows = [.. manager.Tabs];
+        else
+        {
+            var rows = new List<object>();
+            foreach (var group in manager.Tabs.GroupBy(t => groups[t]).OrderBy(g => g.Key))
+            {
+                bool hidden = collapsed.Contains(group.Key);
+                rows.Add(new GroupHeader(group.Key, group.Count(), hidden));
+                if (!hidden) rows.AddRange(group);
+            }
+            Rows = rows.ToArray();
+        }
+        Changed?.Invoke();
+    }
+}

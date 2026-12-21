@@ -8,7 +8,7 @@ public sealed record NotificationSettings(
     bool Waiting = true, bool Completed = true, bool Failed = true,
     bool Interrupted = false, bool Exited = false, int EstimatedDelaySeconds = 3);
 
-public sealed class NotificationStore(string path)
+public sealed class SettingsStore(string path)
 {
     static readonly JsonSerializerOptions Options = new()
     {
@@ -31,11 +31,34 @@ public sealed class NotificationStore(string path)
 
     public NotificationSettings Load() => Parse(Read());
 
+    static SessionListSettings ParseList(JsonObject root)
+    {
+        if (!root.TryGetPropertyValue("sessionList", out var node)) return new();
+        var view = node?.Deserialize<SessionListSettings>(Options);
+        if (view?.Collapsed == null || !view.Collapsed.All(Enum.IsDefined)) throw new JsonException();
+        return view;
+    }
+
+    public SessionListSettings LoadList() => ParseList(Read());
+
+    public void SaveList(SessionListSettings view)
+    {
+        var root = Read();
+        _ = ParseList(root);
+        root["sessionList"] = JsonSerializer.SerializeToNode(view, Options);
+        Write(root);
+    }
+
     public void Save(NotificationSettings settings)
     {
         var root = Read();
         _ = Parse(root);
         root["notifications"] = JsonSerializer.SerializeToNode(settings, Options);
+        Write(root);
+    }
+
+    void Write(JsonObject root)
+    {
         Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!);
         var temp = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
         try

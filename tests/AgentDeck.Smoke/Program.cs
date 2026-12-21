@@ -5,6 +5,8 @@ using System.Text;
 try
 {
     NotificationChecks.Run();
+    GroupingChecks.Run();
+    if (args.Contains("--grouping")) return 0;
     if (args.Contains("--notifications")) return 0;
     await HookChecks.Run();
     if (args.Contains("--hooks")) return 0;

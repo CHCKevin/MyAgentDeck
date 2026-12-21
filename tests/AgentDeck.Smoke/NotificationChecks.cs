@@ -14,7 +14,7 @@ static class NotificationChecks
         try
         {
             var file = Path.Combine(dir.FullName, "settings.json");
-            var store = new NotificationStore(file);
+            var store = new SettingsStore(file);
             var prefs = store.Load();
             Check(prefs.Enabled && prefs.ToastEnabled && prefs.TaskbarFlashEnabled &&
                 prefs.Waiting && prefs.Completed && prefs.Failed && !prefs.Interrupted && !prefs.Exited);
