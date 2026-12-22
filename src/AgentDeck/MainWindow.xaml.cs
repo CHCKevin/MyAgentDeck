@@ -3,6 +3,7 @@ using System.IO;
 using System.Reflection;
 using System.Windows;
 using System.Windows.Input;
+using System.Windows.Threading;
 using AgentDeck.Core;
 
 namespace AgentDeck;
@@ -14,6 +15,9 @@ public partial class MainWindow : Window
     readonly SessionStore store = new(Path.Combine(ProfileStore.Root, "sessions.json"));
     bool canSave;
     readonly TerminalBridge bridge;
+    SessionKey? displayed;
+    long focusEpoch;
+    long? deferredFocus;
     readonly bool smoke = Environment.GetCommandLineArgs().Contains("--smoke");
     bool stopping, disposed;
     string? report;
@@ -25,6 +29,7 @@ public partial class MainWindow : Window
         VersionLabel.Text = version is null or "dev" ? "dev" : "v" + version;
         DataContext = manager;
         bridge = new(Browser, manager, Handle, Error);
+        Activated += ResumeTerminalFocus;
         hooks = new(manager, Dispatcher, smoke);
         InitializeNotifications();
         InitializeSessionList();
@@ -105,19 +110,46 @@ public partial class MainWindow : Window
             Activate(tab);
         else
         {
+            focusEpoch++;
+            displayed = null;
             Browser.Visibility = Visibility.Hidden;
             Empty.Text = manager.Active == null ? "按 Ctrl + N 開啟第一個工作階段"
                 : "工作階段尚未啟動，請在左側按右鍵選擇 Restart";
         }
     }
 
+    void ResumeTerminalFocus(object? sender, EventArgs args)
+    {
+        if (deferredFocus != focusEpoch || stopping || manager.Active is not { Closing: false } tab ||
+            tab.Session?.Key != displayed) return;
+        deferredFocus = null;
+        Activate(tab);
+    }
+
     void Activate(SessionTab tab)
     {
-        if (tab.Session == null) return;
+        if (tab.Session == null || stopping || tab.Closing) return;
+        var key = tab.Session.Key;
         View(tab);
+        // Release the native child before changing the terminal inside the shared WebView.
+        if (displayed != null && displayed != key && IsActive) TerminalHost.Focus();
+        displayed = key;
         Browser.Visibility = Visibility.Visible;
-        bridge.Post("activate", tab.Session.Key);
-        Browser.Focus();
+        var ticket = ++focusEpoch;
+        bool Current() => ticket == focusEpoch && !stopping && !tab.Closing &&
+            manager.Active == tab && tab.Session?.Key == key;
+        // Loaded runs after layout and before queued keyboard input.
+        Dispatcher.InvokeAsync(() =>
+        {
+            if (!Current()) return;
+            try
+            {
+                if (IsActive && Browser.IsVisible) Browser.Focus();
+                else deferredFocus = ticket;
+                if (Current()) bridge.Post("activate", key);
+            }
+            catch (Exception ex) { Error(smoke ? ex.ToString() : ex.Message); }
+        }, DispatcherPriority.Loaded);
     }
 
     async Task<SessionTab> AddAsync(Profile p, Launch launch)
@@ -291,6 +323,27 @@ public partial class MainWindow : Window
         }
     }
 
+    async Task CheckFocusHandoffAsync()
+    {
+        // Check the last rapid selection, then switch back and forth with layout in between.
+        foreach (var index in new[] { 0, 1, 0 })
+        {
+            manager.Switch(index);
+            var key = manager.Tabs[index].Session!.Key;
+            await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.Input);
+            var check = $$"""
+                active === sessions.get('{{key.Id}}') && active?.generation === {{key.Generation}} &&
+                document.hasFocus() && document.activeElement === active.term.textarea
+                """;
+            for (int attempt = 0; ; attempt++)
+            {
+                if (await Browser.CoreWebView2.ExecuteScriptAsync(check) == "true") break;
+                if (attempt == 50) throw new Exception($"Terminal focus handoff failed at tab {index}");
+                await Task.Delay(40);
+            }
+        }
+    }
+
     async Task SmokeAsync()
     {
         var exe = Path.Combine(AppContext.BaseDirectory, "AgentDeck.exe");
@@ -332,7 +385,10 @@ public partial class MainWindow : Window
                 ["-NoProfile", "-Command", $"Write-Host 'DECK{i}'; Write-Host ('回傳' + [Console]::ReadLine() + '-' + [Console]::WindowWidth); Start-Sleep 30"], "#FFFFFF");
             await AddAsync(p, CommandResolver.Resolve(p.Command, p.WorkingDir, p.Args));
         }
+        manager.Switch(1);
+        manager.Switch(2);
         manager.Switch(0);
+        await CheckFocusHandoffAsync();
         await StartAsync(manager.Tabs[0]);
         for (int attempt = 0; attempt < 60; attempt++)
         {

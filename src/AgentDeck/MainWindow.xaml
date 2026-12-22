@@ -84,7 +84,9 @@
  <GridSplitter Grid.Column="1" Background="#252B39" HorizontalAlignment="Stretch"/>
   <Grid Grid.Column="2" Background="#0D1117">
    <TextBlock Name="Empty" Text="正在載入終端機…" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="#A5B0C6"/>
-   <web:WebView2 Name="Browser" Visibility="Hidden"/>
+   <Grid Name="TerminalHost" Focusable="True" KeyboardNavigation.IsTabStop="False">
+    <web:WebView2 Name="Browser" Visibility="Hidden"/>
+   </Grid>
   </Grid>
 </Grid>
 </Window>

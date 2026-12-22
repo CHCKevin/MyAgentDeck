@@ -152,6 +152,12 @@ NotificationCoordinator 接收活動快照。NotificationPolicy 結合 Notificat
 
 Build-AgentDeck.ps1 注入 FileVersion 及 InformationalVersion，核對 EXE 與 DLL 資源後才將暫存目錄移至交付位置，再以同目錄暫存檔替換紀錄。寫入失敗會嘗試退回暫存目錄。程序若在兩次移動之間異常中止，應先核對交付目錄與紀錄，再繼續取號。MainWindow 從自身組件讀版本，舊執行檔不會因後續取號而改變顯示。
 
+## 終端機焦點交接
+
+[MainWindow](../src/AgentDeck/MainWindow.xaml.cs) 在前景切換工作階段或世代時，先將鍵盤焦點移至 TerminalHost，等 WPF 版面更新後再將焦點交回共用的 WebView2，最後發送 activate。延後執行前核對切換序號、頁籤及世代，避免快速切換、關閉或重啟後舊請求搶回焦點。視窗在背景時仍切換終端，回到前景才重試有效的聚焦請求。
+
+[terminal.js](../src/AgentDeck/Assets/terminal/terminal.js) 讓不同的舊終端失焦，等文件取得焦點後才聚焦目標 xterm.js。新啟用請求取代舊請求，移除終端時取消待處理的聚焦。桌面 smoke 檢查快速連切與往返後的輸入框。實機驗收以滑鼠和 Ctrl + Tab 切回已啟動的工作階段，確認注音組字與候選字跟隨游標。
+
 ## 10. 維護與決策紀錄
 
 每次功能設計定案時更新對應章節。實作完成後，依實際程式與測試結果把已驗證部分移入現況，保留未完成項目的限制。架構修改與文件一起提交，更新核對日期、基準與下表。勿將 Token、使用者設定或暫存預覽檔納入文件。
@@ -173,3 +179,4 @@ Build-AgentDeck.ps1 注入 FileVersion 及 InformationalVersion，核對 EXE 與
 | 2026-12-21 | 本機交付才取號，測試與正式版共用當日流水號 | 支援提交前交付，維持一般編譯及自動測試不消耗版號 |
 | 2026-12-21 | Antigravity 畫面推估須同時看到 > 下方的 esc to cancel 與上方六個非空行內的 Running command... 或 Running command…，計時可省略，遇前一個提示列即停止 | 指令剛啟動尚未顯示秒數時也判為 Working，保留 Waiting 優先權 |
 | 2026-12-22 | 終端區攔截右鍵，有選取時複製，成功且選取未變才清除。無選取時透過 term.paste 貼上純文字，保留 CLI 的 Ctrl + V | 非同步操作完成時核對工作階段實例與啟用序號，避免切換或重啟後誤貼或清除新選取。剪貼簿拒絕存取時不變更終端內容 |
+| 2026-12-22 | 保留共用 WebView2，切換工作階段時由 WPF 先交接原生焦點，再啟用網頁終端 | 單獨調整輸入框位置或分離 WebView2 都曾重現問題。實機驗證原生焦點交接後，切回工作階段的注音定位恢復正常 |
