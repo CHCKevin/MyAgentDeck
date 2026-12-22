@@ -2,6 +2,7 @@
 const host = window.chrome.webview;
 const sessions = new Map();
 let active, timer;
+let epoch = 0;
 function fit() {
     clearTimeout(timer);
     timer = setTimeout(() => {
@@ -54,7 +55,10 @@ function create(id, generation) {
         }
         return false;
     });
-    sessions.set(id,{el,term,addon,generation,send,activity});
+    const session = {el,term,addon,generation,send,activity};
+    sessions.set(id, session);
+    const current = () => active === session && sessions.get(id) === session ? epoch : null;
+    deckInput.mouse(el, () => deckInput.right(term, navigator.clipboard, current));
 }
 host.addEventListener('message', ({data:m}) => {
     const s = sessions.get(m.id);
@@ -62,6 +66,7 @@ host.addEventListener('message', ({data:m}) => {
     if (!s || s.generation !== m.generation) return;
     switch (m.type) {
         case 'activate':
+            epoch++;
             active?.el.classList.remove('active');
             active = s;
             s.el.classList.add('active');
