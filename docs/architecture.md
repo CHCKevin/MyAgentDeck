@@ -1,6 +1,6 @@
 # AgentDeck 系統架構
 
-最後核對日期為 2026-12-21。程式基準為 PR #6 與本分支的深色介面。本文件持續更新，記錄目前行為及已核准的設計決策。
+最後核對日期為 2026-12-22。程式基準為 PR #8 與本分支的終端機右鍵操作。本文件持續更新，記錄目前行為及已核准的設計決策。
 
 | 範圍 | 進度 | 閱讀重點 |
 |---|---|---|
@@ -33,7 +33,7 @@ WPF MainWindow ── SessionManager ── SessionTab（可尚未啟動）
 | [AgentDeck.Core](../src/AgentDeck.Core) | .NET 8 類別庫。CommandResolver 解析指令，PtyProcess 封裝 Porta.Pty 1.0.7。TerminalSession 管理啟動、退出、重啟與取消。 |
 | [AgentDeck](../src/AgentDeck) | .NET 8 WPF。MainWindow 協調 UI 與生命週期。SessionManager 保存頁籤集合、選取項目，依 SessionKey 尋找對應頁籤。 |
 | [TerminalBridge](../src/AgentDeck/TerminalBridge.cs) | 限定 WebView2 入口為 `https://app.local/index.html`。以 JSON 訊息傳遞輸入、尺寸、快捷鍵、活動及輸出確認。 |
-| [離線終端機](../src/AgentDeck/Assets/terminal) | terminal.js 管理各 xterm.js 實例、焦點與縮放。activity.js 依輸入及畫面推估狀態。 |
+| [離線終端機](../src/AgentDeck/Assets/terminal) | terminal.js 管理各 xterm.js 實例、啟用序號、焦點與縮放。input.js 處理終端機右鍵複製與貼上。activity.js 依輸入及畫面推估狀態。 |
 | [設定與還原](../src/AgentDeck/ProfileStore.cs) | ProfileStore 載入啟動範本。SessionStore 在正常關閉時以暫存檔替換工作階段紀錄。 |
 
 **程序與頁籤。** 每次重啟都沿用頁籤並增加 Generation。SessionKey 由頁籤 ID 和 Generation 組成，輸出再加批次序號。舊代次的輸出確認不能解除新程序的等待。程序自然退出後保留畫面並顯示退出碼。
@@ -172,3 +172,4 @@ Build-AgentDeck.ps1 注入 FileVersion 及 InformationalVersion，核對 EXE 與
 | 2026-12-21 | 第一行只放名稱與編號，CLI 移到第二行狀態前 | 增加長專案名稱的可見字數，保留 CLI 與狀態的辨識色 |
 | 2026-12-21 | 本機交付才取號，測試與正式版共用當日流水號 | 支援提交前交付，維持一般編譯及自動測試不消耗版號 |
 | 2026-12-21 | Antigravity 畫面推估須同時看到 > 下方的 esc to cancel 與上方六個非空行內的 Running command... 或 Running command…，計時可省略，遇前一個提示列即停止 | 指令剛啟動尚未顯示秒數時也判為 Working，保留 Waiting 優先權 |
+| 2026-12-22 | 終端區攔截右鍵，有選取時複製，成功且選取未變才清除。無選取時透過 term.paste 貼上純文字，保留 CLI 的 Ctrl + V | 非同步操作完成時核對工作階段實例與啟用序號，避免切換或重啟後誤貼或清除新選取。剪貼簿拒絕存取時不變更終端內容 |

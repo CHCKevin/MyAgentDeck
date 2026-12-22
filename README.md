@@ -86,6 +86,8 @@ Alt + 1–9 或點通知可展開並定位目標。Ctrl + Tab 與 Ctrl + Shift +
 | 下一個、上一個 | Ctrl + Tab、Ctrl + Shift + Tab |
 | 複製選取內容、貼上 | Ctrl + Shift + C、Ctrl + Shift + V |
 
+在終端機內選取文字後按右鍵即可複製，複製成功後會取消選取。沒有選取文字時，按右鍵會貼上純文字。Ctrl + V 保留給各 CLI 處理。
+
 ### 桌面整合測試
 
 ```powershell
