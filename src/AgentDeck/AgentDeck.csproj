@@ -1,6 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
+    <ApplicationIcon>AgentDeck.ico</ApplicationIcon>
     <Product>AgentDeck</Product>
     <InformationalVersion Condition="'$(InformationalVersion)' == ''">dev</InformationalVersion>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
