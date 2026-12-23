@@ -3,5 +3,4 @@ obj/
 .vs/
 *.user
 node_modules/
-/handoff.md
-/.superpowers/
+

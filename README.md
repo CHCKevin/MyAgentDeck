@@ -3,7 +3,7 @@
 
 ## AgentDeck 桌面原型
 
-[修訂規格](docs/ref/20261218_agentdeck_phase_1_specification.md) · [原始架構評估](docs/ref/20261218_agentdeck_phase_1_architecture_review.md)
+[專案架構](docs/architecture.md) · [CLI 能力表](docs/phase-2a-capabilities.md)
 
 ### 本機交付版本
 

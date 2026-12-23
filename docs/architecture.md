@@ -5,11 +5,11 @@
 | 範圍 | 進度 | 閱讀重點 |
 |---|---|---|
 | Phase 1 與 PR #2 | 已實作 | 終端機、工作階段、目錄補完與畫面推估 |
-| [Phase 2A 設計規格](superpowers/specs/2026-12-19-phase-2a-hook-activity-design.md) | 使用者回報測試通過，程式基準為 `2bc23cd` | 各 CLI 的支援範圍見[能力表](phase-2a-capabilities.md) |
-| [Phase 2B 設計規格](superpowers/specs/2026-12-19-phase-2b-notifications-design.md) | 已實作，桌面互動待驗收 | Windows Toast 與工作列提醒 |
-| [Phase 2C 設計規格](superpowers/specs/2026-12-21-phase-2c-session-grouping-design.md) | 已實作 | 側欄分組、收合、快捷鍵與定位 |
+| Phase 2A | 使用者回報測試通過，程式基準為 `2bc23cd` | 各 CLI 的支援範圍見[能力表](phase-2a-capabilities.md) |
+| Phase 2B | 已實作，桌面互動待驗收 | Windows Toast 與工作列提醒 |
+| Phase 2C | 已實作 | 側欄分組、收合、快捷鍵與定位 |
 
-歷史資料見 [Phase 1 規格](ref/20261218_agentdeck_phase_1_specification.md) 與 [初期架構評估](ref/20261218_agentdeck_phase_1_architecture_review.md)。建置及測試方式見 [README](../README.md)。
+建置及測試方式見 [README](../README.md)。
 
 ## 1. 目前架構
 
@@ -107,7 +107,7 @@ CLI 原生事件 → 各 CLI 轉接程式 → 本機 HTTP 接收端 → 驗證�
 | HookConfigManager | 偵測安裝能力，預覽、備份、合併、移除及還原設定。遇到格式錯誤或外部修改時停止寫入。 |
 | HookSettingsViewModel | 顯示各 CLI 的授權、診斷與連線狀態。側邊欄依快照更新，不另行判斷任務結果。 |
 
-開發順序為三款 CLI 能力驗證 → 狀態機 → 本機接收與身分驗證 → 三款轉接器 → 設定管理 → WPF 與 Tooltip → 整合和故障測試。各階段的驗收依據見[設計規格第 7、8 節](superpowers/specs/2026-12-19-phase-2a-hook-activity-design.md#7-開發順序與交付依據)。
+開發順序為三款 CLI 能力驗證 → 狀態機 → 本機接收與身分驗證 → 三款轉接器 → 設定管理 → WPF 與 Tooltip → 整合和故障測試。
 
 ### 目前交付與待驗證項目
 
@@ -128,12 +128,12 @@ NotificationCoordinator 接收活動快照。NotificationPolicy 結合 Notificat
 - Sidebar 自 1 起依序編號，移除頁籤後重新編號，前九列對應 Alt + 1–9。Toast 顯示發送時的編號、工作階段名稱、CLI 類型與事件，省略工作目錄與終端機輸出。
 - 每個 SessionKey 只保留目前狀態，每次轉換產生新的 16 位十六進位隨機 Tag 作為事件識別。推估升級為原生時沿用 Tag，取消剩餘倒數，已通知則不重送。WPF 只在有待發事件時以 100 ms 間隔檢查單調時鐘。
 - 未封裝 WPF 明確初始化 Windows App Runtime 1.8，維持既有輸出目錄與 WebView2 WPF 介面。Hook 轉接入口不初始化通知。AppNotificationManager 依 Tag、程序群組清理，啟動時略過其他仍在執行的 PID。FlashWindowEx 彙整整個視窗的需求。任一管道失效僅使用其他已啟用管道。
-- Windows 點擊由本機具名 EventWaitHandle 轉送至持有 Tag 的實例。Dispatcher 再核對登記與 SessionKey。過期或無主的啟動要求直接結束。靜默探針可驗證收件、模擬轉送及清理，實際桌面行為仍須依[驗收矩陣](superpowers/specs/2026-12-19-phase-2b-notifications-design.md)確認。
-- 偏好以 System.Text.Json 存放在 `%LOCALAPPDATA%\AgentDeck\settings.json` 的 notifications 區段。讀取損毀時保留原檔並提示。詳見設計規格第 5 節。
+- Windows 點擊由本機具名 EventWaitHandle 轉送至持有 Tag 的實例。Dispatcher 再核對登記與 SessionKey。過期或無主的啟動要求直接結束。靜默探針可驗證收件、模擬轉送及清理，仍須實機確認點擊通知後能切換到正確工作階段。
+- 偏好以 System.Text.Json 存放在 `%LOCALAPPDATA%\AgentDeck\settings.json` 的 notifications 區段。讀取損毀時保留原檔並提示。
 
 ## 7. Phase 2C 側欄分組（已實作）
 
-見[分組規格](superpowers/specs/2026-12-21-phase-2c-session-grouping-design.md)。SessionManager 保留原始集合，SessionListViewModel 依 SessionGroupPolicy 建立可見清單。切換檢視不變更終端或通知識別。
+SessionManager 保留原始集合，SessionListViewModel 依 SessionGroupPolicy 建立可見清單。切換檢視不變更終端或通知識別。
 
 - SessionTab.Status 改變時重新分類。分組只處理顯示順序，保留原始物件、群組內順序與編號。更新 ListBox 時暫停選取回寫，收合目前列不會關閉終端或清除 Active。
 - Alt + 編號讀原始集合，通知查有效 SessionKey。定位後再次檢查已讀造成的分類改變。正反向循環僅包含可見且未關閉的工作階段。
@@ -141,14 +141,14 @@ NotificationCoordinator 接收活動快照。NotificationPolicy 結合 Notificat
 
 ## 8. 深色介面與工作階段名稱
 
-依[設計規格](superpowers/specs/2026-12-21-dark-theme-session-layout-design.md)，各 WPF Window 明確引用 App.xaml 的 DeckWindow，DarkControls.xaml 提供選單、選項、捲軸與提示樣式。應用程式錯誤由 ErrorDialog 顯示。標題列向 DWM 請求深色，高對比模式保留系統設定。終端機保留原有 ANSI 顏色。
+各 WPF Window 明確引用 App.xaml 的 DeckWindow，DarkControls.xaml 提供選單、選項、捲軸與提示樣式。應用程式錯誤由 ErrorDialog 顯示。標題列向 DWM 請求深色，高對比模式保留系統設定。終端機保留原有 ANSI 顏色。
 
 - SessionTab.Title 僅包含自訂名稱或專案目錄末段。第二行分別繫結 Profile.CliType 與 DisplayStatus，保留 CLI 識別色和狀態色。Details 提供 CLI、完整名稱、路徑及可用的狀態來源與時間。關閉沿用側欄 × 與 Ctrl + W。
 - sessions.json 的 useDirectoryName 為可選欄位。true 表示畫面取工作目錄末段，false 表示使用明確輸入的 Name。舊檔未提供時，以內建名稱或 CLI 類型視為預設，其他名稱保留。空白重設後 Name 回到範本預設名稱，通知仍讀 Name，不會自動帶入工作目錄。
 
 ## 9. 本機交付版本
 
-[版本規格](superpowers/specs/2026-12-21-local-version-management-design.md)採台灣時間取號。DeliveryVersion.ps1 在 version.json.lock 上取得獨占檔案鎖，讀取同帳戶跨分支共用的日期及流水號。另一個交付同時進入會收到鎖定錯誤。日期倒退、紀錄不一致或目錄衝突時停止。單日上限 65534，配合 Windows 數字版號欄位。
+交付版本採台灣時間取號。DeliveryVersion.ps1 在 version.json.lock 上取得獨占檔案鎖，讀取同帳戶跨分支共用的日期及流水號。另一個交付同時進入會收到鎖定錯誤。日期倒退、紀錄不一致或目錄衝突時停止。單日上限 65534，配合 Windows 數字版號欄位。
 
 Build-AgentDeck.ps1 注入 FileVersion 及 InformationalVersion，核對 EXE 與 DLL 資源後才將暫存目錄移至交付位置，再以同目錄暫存檔替換紀錄。寫入失敗會嘗試退回暫存目錄。程序若在兩次移動之間異常中止，應先核對交付目錄與紀錄，再繼續取號。MainWindow 從自身組件讀版本，舊執行檔不會因後續取號而改變顯示。
 
