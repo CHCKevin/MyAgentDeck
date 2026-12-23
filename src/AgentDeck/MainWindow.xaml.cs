@@ -388,6 +388,7 @@ public partial class MainWindow : Window
             throw new Exception("Hook settings isolation failed");
         settings.Close();
         CheckGrouping();
+        await CheckSessionStatusIndicatorsAsync();
         await CheckActivityAsync();
         await CheckFolderAsync();
         await CheckRestoreAsync();
@@ -512,6 +513,8 @@ public partial class MainWindow : Window
         sidebar.Toggle(SessionGroup.Attention);
         sidebar.ToggleMode();
         Order(1, 2, 3, 4);
+        CheckRenderedStatusMarker(tabs[1]);
+        CheckSidebarMouseRegrouping(tabs[0]);
         manager.Active = null;
         foreach (var tab in tabs) manager.Tabs.Remove(tab);
     }

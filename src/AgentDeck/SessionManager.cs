@@ -10,6 +10,7 @@ public partial class SessionTab(Profile initialProfile) : ObservableObject
     Profile profile = initialProfile;
     public string Title => Profile.CustomName.Length == 0 ? Profile.DirectoryLabel : Profile.CustomName;
     [ObservableProperty] int number;
+    [ObservableProperty] bool hasStatusChange;
     public TerminalSession? Session { get; set; }
     public bool Busy, Closing;
     [ObservableProperty, NotifyPropertyChangedFor(nameof(StatusColor), nameof(DisplayStatus), nameof(Details))]
