@@ -1,4 +1,4 @@
-# MyAgentDeck
+# MyAgentDeck <img src="src/AgentDeck/AgentDeck.ico" width="60" alt="系統截圖">
 多 AI CLI 統一管理桌面工具
 
 ## AgentDeck 桌面原型
