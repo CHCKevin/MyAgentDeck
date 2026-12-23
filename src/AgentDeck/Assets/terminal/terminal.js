@@ -3,12 +3,21 @@ const host = window.chrome.webview;
 const sessions = new Map();
 let active, timer;
 let epoch = 0;
+let pendingFocus;
+function focusWhenReady() {
+    const s = pendingFocus;
+    if (!s || s !== active || !document.hasFocus()) return;
+    pendingFocus = null;
+    s.term.focus();
+}
+window.addEventListener('focus', focusWhenReady);
 function fit() {
     clearTimeout(timer);
     timer = setTimeout(() => {
         if (!active) return;
         const {term, addon, send} = active;
         addon.fit();
+        focusWhenReady();
         send('resize', {cols:term.cols, rows:term.rows});
     }, 50);
 }
@@ -67,11 +76,14 @@ host.addEventListener('message', ({data:m}) => {
     switch (m.type) {
         case 'activate':
             epoch++;
+            pendingFocus = null;
+            if (active && active !== s) active.term.blur();
             active?.el.classList.remove('active');
             active = s;
             s.el.classList.add('active');
             fit();
-            s.term.focus();
+            pendingFocus = s;
+            focusWhenReady();
             break;
         case 'output':
             s.term.write(m.data, () => {
@@ -80,6 +92,7 @@ host.addEventListener('message', ({data:m}) => {
             });
             break;
         case 'dispose':
+            if (pendingFocus === s) pendingFocus = null;
             if (active === s) active = null;
             s.activity.dispose();
             s.term.dispose();
