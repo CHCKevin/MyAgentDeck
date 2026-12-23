@@ -1,15 +1,15 @@
 # AgentDeck 系統架構
 
-最後核對日期為 2026-12-22。程式基準為 PR #8 與本分支的終端機右鍵操作。本文件持續更新，記錄目前行為及已核准的設計決策。
+最後核對日期為 2026-12-23。程式基準為 PR #10 與本分支的 Session 右鍵操作。本文件持續更新，記錄目前行為及已核准的設計決策。
 
 | 範圍 | 進度 | 閱讀重點 |
 |---|---|---|
 | Phase 1 與 PR #2 | 已實作 | 終端機、工作階段、目錄補完與畫面推估 |
-| [Phase 2A 設計規格](superpowers/specs/2026-12-19-phase-2a-hook-activity-design.md) | 使用者回報測試通過，程式基準為 `2bc23cd` | 各 CLI 的支援範圍見[能力表](phase-2a-capabilities.md) |
-| [Phase 2B 設計規格](superpowers/specs/2026-12-19-phase-2b-notifications-design.md) | 已實作，桌面互動待驗收 | Windows Toast 與工作列提醒 |
-| [Phase 2C 設計規格](superpowers/specs/2026-12-21-phase-2c-session-grouping-design.md) | 已實作 | 側欄分組、收合、快捷鍵與定位 |
+| Phase 2A | 使用者回報測試通過，程式基準為 `2bc23cd` | 各 CLI 的支援範圍見[能力表](phase-2a-capabilities.md) |
+| Phase 2B | 已實作，桌面互動待驗收 | Windows Toast 與工作列提醒 |
+| Phase 2C | 已實作 | 側欄分組、收合、快捷鍵與定位 |
 
-歷史資料見 [Phase 1 規格](ref/20261218_agentdeck_phase_1_specification.md) 與 [初期架構評估](ref/20261218_agentdeck_phase_1_architecture_review.md)。建置及測試方式見 [README](../README.md)。
+建置及測試方式見 [README](../README.md)。
 
 ## 1. 目前架構
 
@@ -38,7 +38,7 @@ WPF MainWindow ── SessionManager ── SessionTab（可尚未啟動）
 
 **程序與頁籤。** 每次重啟都沿用頁籤並增加 Generation。SessionKey 由頁籤 ID 和 Generation 組成，輸出再加批次序號。舊代次的輸出確認不能解除新程序的等待。程序自然退出後保留畫面並顯示退出碼。
 
-**本機資料。** `%LOCALAPPDATA%\AgentDeck\profiles.json` 保存啟動範本，`sessions.json` 保存仍在清單中的名稱、指令、參數與工作目錄等設定。參數為明文，避免放入機密。重啟應用程式只還原清單，使用者在該列選 Restart 才執行指令。Rename 只修改該頁籤。終端機內容不寫入工作階段紀錄。
+**本機資料。** `%LOCALAPPDATA%\AgentDeck\profiles.json` 保存啟動範本，`sessions.json` 保存仍在清單中的名稱、指令、參數與工作目錄等設定。參數為明文，避免放入機密。重啟應用程式只還原清單，使用者在該列選 Start 才執行指令。Rename 只修改該頁籤。終端機內容不寫入工作階段紀錄。
 
 **目前限制。** Running 僅代表程序存活。畫面推估受語言與版面影響。原生事件也必須核對輪次，未帶輪次的 Stop 不單獨宣告成功。以下章節記錄設計目標，交付差異見第 5 節。
 
@@ -64,14 +64,14 @@ CLI 原生事件 → 各 CLI 轉接程式 → 本機 HTTP 接收端 → 驗證�
 
 | 顯示 | 進入條件 | 離開條件 |
 |---|---|---|
-| 未啟動 | 從紀錄還原 | Restart |
+| 未啟動 | 從紀錄還原 | Start |
 | Idle | 已確認可接受新指令，或前景本輪正常結束 | 送出新任務 |
 | Working | 新任務開始或確認繼續執行 | 需要介入、本輪結束或程序退出 |
 | Waiting | 必須由使用者授權、回答或選擇才能繼續 | 確認已繼續或本輪結束 |
 | Completed | 背景主任務本輪正常結束，結果尚未查看 | 切回該頁籤即標記已讀並轉 Idle |
 | Failed | 確認本輪任務失敗 | 同一程序內保留至下一個新任務 |
 | Interrupted | 確認使用者中斷 | 同一程序內保留至下一個新任務 |
-| Exited | 程序已退出 | 顯示退出碼，直到 Restart 或移除 |
+| Exited | 程序已退出 | 自然退出顯示退出碼，直到 Start 或移除 |
 | Unknown | 無足夠依據 | 收到可信訊號後更新 |
 
 **衝突處理。** 長時間安靜不代表完成。單次工具失敗不代表整輪失敗。按 Esc 不足以確認中斷。子代理結束不能結束主任務。單獨收到 Stop 須依 CLI 語意核對輪次與結果，無法判定時僅能顯示推估或 Unknown。已確認的 Failed 或 Interrupted 不因切換頁籤而清除。
@@ -107,7 +107,7 @@ CLI 原生事件 → 各 CLI 轉接程式 → 本機 HTTP 接收端 → 驗證�
 | HookConfigManager | 偵測安裝能力，預覽、備份、合併、移除及還原設定。遇到格式錯誤或外部修改時停止寫入。 |
 | HookSettingsViewModel | 顯示各 CLI 的授權、診斷與連線狀態。側邊欄依快照更新，不另行判斷任務結果。 |
 
-開發順序為三款 CLI 能力驗證 → 狀態機 → 本機接收與身分驗證 → 三款轉接器 → 設定管理 → WPF 與 Tooltip → 整合和故障測試。各階段的驗收依據見[設計規格第 7、8 節](superpowers/specs/2026-12-19-phase-2a-hook-activity-design.md#7-開發順序與交付依據)。
+開發順序為三款 CLI 能力驗證 → 狀態機 → 本機接收與身分驗證 → 三款轉接器 → 設定管理 → WPF 與 Tooltip → 整合和故障測試。
 
 ### 目前交付與待驗證項目
 
@@ -128,12 +128,12 @@ NotificationCoordinator 接收活動快照。NotificationPolicy 結合 Notificat
 - Sidebar 自 1 起依序編號，移除頁籤後重新編號，前九列對應 Alt + 1–9。Toast 顯示發送時的編號、工作階段名稱、CLI 類型與事件，省略工作目錄與終端機輸出。
 - 每個 SessionKey 只保留目前狀態，每次轉換產生新的 16 位十六進位隨機 Tag 作為事件識別。推估升級為原生時沿用 Tag，取消剩餘倒數，已通知則不重送。WPF 只在有待發事件時以 100 ms 間隔檢查單調時鐘。
 - 未封裝 WPF 明確初始化 Windows App Runtime 1.8，維持既有輸出目錄與 WebView2 WPF 介面。Hook 轉接入口不初始化通知。AppNotificationManager 依 Tag、程序群組清理，啟動時略過其他仍在執行的 PID。FlashWindowEx 彙整整個視窗的需求。任一管道失效僅使用其他已啟用管道。
-- Windows 點擊由本機具名 EventWaitHandle 轉送至持有 Tag 的實例。Dispatcher 再核對登記與 SessionKey。過期或無主的啟動要求直接結束。靜默探針可驗證收件、模擬轉送及清理，實際桌面行為仍須依[驗收矩陣](superpowers/specs/2026-12-19-phase-2b-notifications-design.md)確認。
-- 偏好以 System.Text.Json 存放在 `%LOCALAPPDATA%\AgentDeck\settings.json` 的 notifications 區段。讀取損毀時保留原檔並提示。詳見設計規格第 5 節。
+- Windows 點擊由本機具名 EventWaitHandle 轉送至持有 Tag 的實例。Dispatcher 再核對登記與 SessionKey。過期或無主的啟動要求直接結束。靜默探針可驗證收件、模擬轉送及清理，仍須實機確認點擊通知後能切換到正確工作階段。
+- 偏好以 System.Text.Json 存放在 `%LOCALAPPDATA%\AgentDeck\settings.json` 的 notifications 區段。讀取損毀時保留原檔並提示。
 
 ## 7. Phase 2C 側欄分組（已實作）
 
-見[分組規格](superpowers/specs/2026-12-21-phase-2c-session-grouping-design.md)。SessionManager 保留原始集合，SessionListViewModel 依 SessionGroupPolicy 建立可見清單。切換檢視不變更終端或通知識別。
+SessionManager 保留原始集合，SessionListViewModel 依 SessionGroupPolicy 建立可見清單。切換檢視不變更終端或通知識別。
 
 - SessionTab.Status 改變時重新分類。分組只處理顯示順序，保留原始物件、群組內順序與編號。更新 ListBox 時暫停選取回寫，收合目前列不會關閉終端或清除 Active。
 - Alt + 編號讀原始集合，通知查有效 SessionKey。定位後再次檢查已讀造成的分類改變。正反向循環僅包含可見且未關閉的工作階段。
@@ -141,14 +141,14 @@ NotificationCoordinator 接收活動快照。NotificationPolicy 結合 Notificat
 
 ## 8. 深色介面與工作階段名稱
 
-依[設計規格](superpowers/specs/2026-12-21-dark-theme-session-layout-design.md)，各 WPF Window 明確引用 App.xaml 的 DeckWindow，DarkControls.xaml 提供選單、選項、捲軸與提示樣式。應用程式錯誤由 ErrorDialog 顯示。標題列向 DWM 請求深色，高對比模式保留系統設定。終端機保留原有 ANSI 顏色。
+各 WPF Window 明確引用 App.xaml 的 DeckWindow，DarkControls.xaml 提供選單、選項、捲軸與提示樣式。應用程式錯誤由 ErrorDialog 顯示。標題列向 DWM 請求深色，高對比模式保留系統設定。終端機保留原有 ANSI 顏色。
 
 - SessionTab.Title 僅包含自訂名稱或專案目錄末段。第二行分別繫結 Profile.CliType 與 DisplayStatus，保留 CLI 識別色和狀態色。Details 提供 CLI、完整名稱、路徑及可用的狀態來源與時間。關閉沿用側欄 × 與 Ctrl + W。
 - sessions.json 的 useDirectoryName 為可選欄位。true 表示畫面取工作目錄末段，false 表示使用明確輸入的 Name。舊檔未提供時，以內建名稱或 CLI 類型視為預設，其他名稱保留。空白重設後 Name 回到範本預設名稱，通知仍讀 Name，不會自動帶入工作目錄。
 
 ## 9. 本機交付版本
 
-[版本規格](superpowers/specs/2026-12-21-local-version-management-design.md)採台灣時間取號。DeliveryVersion.ps1 在 version.json.lock 上取得獨占檔案鎖，讀取同帳戶跨分支共用的日期及流水號。另一個交付同時進入會收到鎖定錯誤。日期倒退、紀錄不一致或目錄衝突時停止。單日上限 65534，配合 Windows 數字版號欄位。
+交付版本採台灣時間取號。DeliveryVersion.ps1 在 version.json.lock 上取得獨占檔案鎖，讀取同帳戶跨分支共用的日期及流水號。另一個交付同時進入會收到鎖定錯誤。日期倒退、紀錄不一致或目錄衝突時停止。單日上限 65534，配合 Windows 數字版號欄位。
 
 Build-AgentDeck.ps1 注入 FileVersion 及 InformationalVersion，核對 EXE 與 DLL 資源後才將暫存目錄移至交付位置，再以同目錄暫存檔替換紀錄。寫入失敗會嘗試退回暫存目錄。程序若在兩次移動之間異常中止，應先核對交付目錄與紀錄，再繼續取號。MainWindow 從自身組件讀版本，舊執行檔不會因後續取號而改變顯示。
 
@@ -157,6 +157,14 @@ Build-AgentDeck.ps1 注入 FileVersion 及 InformationalVersion，核對 EXE 與
 [MainWindow](../src/AgentDeck/MainWindow.xaml.cs) 在前景切換工作階段或世代時，先將鍵盤焦點移至 TerminalHost，等 WPF 版面更新後再將焦點交回共用的 WebView2，最後發送 activate。延後執行前核對切換序號、頁籤及世代，避免快速切換、關閉或重啟後舊請求搶回焦點。視窗在背景時仍切換終端，回到前景才重試有效的聚焦請求。
 
 [terminal.js](../src/AgentDeck/Assets/terminal/terminal.js) 讓不同的舊終端失焦，等文件取得焦點後才聚焦目標 xterm.js。新啟用請求取代舊請求，移除終端時取消待處理的聚焦。桌面 smoke 檢查快速連切與往返後的輸入框。實機驗收以滑鼠和 Ctrl + Tab 切回已啟動的工作階段，確認注音組字與候選字跟隨游標。
+
+## Session 右鍵操作（已實作）
+
+依程序存活狀態顯示 Stop 或 Start。Stop 確認後終止程序並保留畫面。Edit 在原目錄切換 CLI，執行中確認後停舊啟新，已停止時只保存設定。SessionManager 保留原列，TerminalSession 序列化生命週期操作，SessionStore 保存新設定。啟動時重新解析指令並更新代次，隔離舊輸出、通知與 Hook。
+
+[右鍵操作](../src/AgentDeck/MainWindow.SessionActions.cs)在開啟選單時記住目標列、程序代次和設定，確認後重新檢查。Edit 讀取 profiles.json 中首個符合目標 CLI 的範本，沿用原目錄與命名模式。目標指令無法解析時保留原程序。先確認退出，再原子寫入 sessions.json 並更新原列。保存失敗保留舊設定，啟動失敗保留新設定供重試。工作階段紀錄無法安全寫入時禁止切換。
+
+[桌面驗收](../src/AgentDeck/MainWindow.SessionActionsSmoke.cs)使用暫存紀錄與 PowerShell 替身，檢查動態選單、取消、保留終端、保存與切換失敗處理。真實 CLI 的互動對話與原生輸入法需另做實機驗收。
 
 ## 10. 維護與決策紀錄
 
@@ -180,3 +188,4 @@ Build-AgentDeck.ps1 注入 FileVersion 及 InformationalVersion，核對 EXE 與
 | 2026-12-21 | Antigravity 畫面推估須同時看到 > 下方的 esc to cancel 與上方六個非空行內的 Running command... 或 Running command…，計時可省略，遇前一個提示列即停止 | 指令剛啟動尚未顯示秒數時也判為 Working，保留 Waiting 優先權 |
 | 2026-12-22 | 終端區攔截右鍵，有選取時複製，成功且選取未變才清除。無選取時透過 term.paste 貼上純文字，保留 CLI 的 Ctrl + V | 非同步操作完成時核對工作階段實例與啟用序號，避免切換或重啟後誤貼或清除新選取。剪貼簿拒絕存取時不變更終端內容 |
 | 2026-12-22 | 保留共用 WebView2，切換工作階段時由 WPF 先交接原生焦點，再啟用網頁終端 | 單獨調整輸入框位置或分離 WebView2 都曾重現問題。實機驗證原生焦點交接後，切回工作階段的注音定位恢復正常 |
+| 2026-12-23 | Start／Stop 共用選項及 Edit 子選單已實作 | 保留工作目錄和原列，切換 CLI 時維持原執行狀態，中斷程序前先確認 |

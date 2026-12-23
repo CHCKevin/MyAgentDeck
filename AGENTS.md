@@ -5,11 +5,13 @@
 - 新 Session 接手時優先閱讀根目錄的 `handoff.md`，並比對目前分支、最近提交及工作區差異。若檔案不存在，從架構文件、設計規格與 Git 紀錄恢復進度。
 - 每完成一個開發階段，建立或更新本機 `handoff.md`，記錄分支、完成項目、驗證結果、未決事項與下一步。不要記錄憑證。
 - `handoff.md` 與 `.superpowers/` 僅供本機使用，不納入 Commit，也不要在版本控制文件中建立指向它們的連結。永久性決策同步寫入 [專案架構](docs/architecture.md)。
+- `docs/` 只追蹤根目錄檔案。所有子資料夾（含 `ref`、`superpowers`）及其中的規格、計畫和圖片只留本機，不強制加入 Git，也不從版本控制文件連結。切換至仍追蹤這些路徑的舊分支前，先在工作區外備份本機資料。
 - 切換至仍追蹤 `handoff.md` 的舊分支前，先在工作區外備份本機交接檔，避免被舊版本覆寫。
 
 ## 分支與合併
 
 - 每個 Phase 獨立提交與送 PR，目標分支固定為 `develop`。同一 Phase 可包含多個 Commit。
+- Commit 標題使用 `[FEATURE]: English Title`、`[FIX]: English Title` 或 `[DOCS]: English Title`。內文依序使用獨立的 `What`、`How`、`Change` 三段，段落間空一行。前兩段以繁體中文條列目的及作法，最後一段條列實際異動路徑。提交前後核對訊息格式與檔案清單。
 - 上一階段 PR 合併後，先同步最新的 `origin/develop`，再從更新後的 `develop` 建立 `feature/<功能說明>`。不得從尚未合併的功能分支開下一階段。
 - 送 PR 前核對相對於 `origin/develop` 的提交與檔案差異，只納入本階段變更。保留既有未提交工作，依使用者授權推送、送 PR 及合併。
 

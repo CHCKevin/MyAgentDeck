@@ -6,7 +6,8 @@ namespace AgentDeck.Core;
 public sealed class PtyProcess : IAsyncDisposable
 {
     readonly IPtyConnection connection;
-    readonly Lazy<Task> shutdown;
+    readonly object shutdownLock = new();
+    Task? shutdown;
     public int Pid => connection.Pid;
     public Task<int> Exit { get; }
     public StreamReader Output { get; }
@@ -20,7 +21,6 @@ public sealed class PtyProcess : IAsyncDisposable
             while (!pty.WaitForExit(250)) { }
             return pty.ExitCode;
         });
-        shutdown = new(StopAsync);
     }
 
     public static async Task<PtyProcess> StartAsync(Launch launch, CancellationToken ct = default)
@@ -73,14 +73,31 @@ public sealed class PtyProcess : IAsyncDisposable
         catch (Exception e) when (e is IOException or TimeoutException or ObjectDisposedException) { }
         finally
         {
-            await Task.Run(() =>
+            await Task.Run(async () =>
             {
-                try { if (!Exit.IsCompleted) connection.Kill(); }
+                try
+                {
+                    if (!Exit.IsCompleted) connection.Kill();
+                    // Porta.Pty owns the Process used by WaitForExit. Keep it open until the waiter finishes.
+                    await Exit.WaitAsync(TimeSpan.FromSeconds(3));
+                }
                 catch (System.ComponentModel.Win32Exception) when (Exit.IsCompletedSuccessfully) { }
-                finally { connection.Dispose(); }
+                finally
+                {
+                    // A timeout leaves the waiter and the handle available for another Stop.
+                    if (Exit.IsCompleted) connection.Dispose();
+                }
             });
         }
     }
 
-    public ValueTask DisposeAsync() => new(shutdown.Value);
+    public ValueTask DisposeAsync()
+    {
+        lock (shutdownLock)
+        {
+            if (shutdown == null || (shutdown.IsFaulted && !Exit.IsFaulted))
+                shutdown = StopAsync();
+            return new(shutdown);
+        }
+    }
 }

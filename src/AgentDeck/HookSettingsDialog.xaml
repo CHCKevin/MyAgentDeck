@@ -5,7 +5,7 @@
  <DockPanel Margin="24" TextElement.Foreground="#E6EBF5">
   <StackPanel DockPanel.Dock="Top">
    <TextBlock Text="Hooks 設定" FontSize="22" FontWeight="SemiBold"/>
-   <TextBlock Margin="0,6,0,14" Foreground="#ACBAD2" TextWrapping="Wrap" Text="各 CLI 獨立設定。啟用後請 Restart，並依 CLI 提示完成信任確認。停用會立即停止接收，保留設定檔。"/>
+   <TextBlock Margin="0,6,0,14" Foreground="#ACBAD2" TextWrapping="Wrap" Text="各 CLI 獨立設定。啟用後請先 Stop 再 Start，並依 CLI 提示完成信任確認。停用會立即停止接收，保留設定檔。"/>
    <DockPanel>
     <Button DockPanel.Dock="Right" Content="停用" Click="Disable" Margin="6,0,0,0"/>
     <Button DockPanel.Dock="Right" Content="啟用" Click="Enable" Margin="6,0,0,0"/>

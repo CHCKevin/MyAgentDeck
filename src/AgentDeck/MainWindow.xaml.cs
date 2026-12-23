@@ -87,16 +87,9 @@ public partial class MainWindow : Window
         if (sender is FrameworkElement { DataContext: SessionTab tab } row)
             row.SetCurrentValue(ToolTipProperty, tab.Details);
     }
-    async void RestartClick(object sender, RoutedEventArgs e)
-    {
-        if (((FrameworkElement)sender).DataContext is not SessionTab tab || tab.Closing) return;
-        manager.Active = tab;
-        await StartAsync(tab);
-    }
-
     void RenameClick(object sender, RoutedEventArgs e)
     {
-        if (((FrameworkElement)sender).DataContext is not SessionTab tab || tab.Closing) return;
+        if (((FrameworkElement)sender).DataContext is not SessionTab tab || tab.Closing || tab.Busy) return;
         var dialog = new RenameDialog(tab.Profile.CustomName) { Owner = this };
         if (dialog.ShowDialog() == true) tab.Rename(dialog.TitleBox.Text);
     }
@@ -114,7 +107,7 @@ public partial class MainWindow : Window
             displayed = null;
             Browser.Visibility = Visibility.Hidden;
             Empty.Text = manager.Active == null ? "按 Ctrl + N 開啟第一個工作階段"
-                : "工作階段尚未啟動，請在左側按右鍵選擇 Restart";
+                : "工作階段尚未啟動，請在左側按右鍵選擇 Start";
         }
     }
 
@@ -154,14 +147,14 @@ public partial class MainWindow : Window
 
     async Task<SessionTab> AddAsync(Profile p, Launch launch)
     {
-        var tab = new SessionTab(p) { Session = new TerminalSession(launch, bridge.SendAsync) };
+        var tab = new SessionTab(p);
         manager.Tabs.Add(tab);
         manager.Active = tab;
-        await StartAsync(tab);
+        await StartAsync(tab, launch);
         return tab;
     }
 
-    async Task StartAsync(SessionTab tab)
+    async Task StartAsync(SessionTab tab, Launch? launch = null)
     {
         if (tab.Busy || tab.Closing || stopping) return;
         tab.Busy = true;
@@ -169,14 +162,15 @@ public partial class MainWindow : Window
         try
         {
             var p = tab.Profile;
-            tab.Session ??= new TerminalSession(CommandResolver.Resolve(p.Command, p.WorkingDir, p.Args), bridge.SendAsync);
+            launch ??= CommandResolver.Resolve(p.Command, p.WorkingDir, p.Args);
+            tab.Session ??= new TerminalSession(launch, bridge.SendAsync);
             var old = tab.Session.Key;
             notifications.Forget(old);
             if (old.Generation > 0) bridge.Post("dispose", old);
             bridge.Post("create", old with { Generation = old.Generation + 1 });
             hooks.Revoke(old);
             tab.ResetActivity();
-            await tab.Session.RestartAsync((key, launch) => hooks.Prepare(p, key, launch));
+            await tab.Session.RestartAsync((key, _) => hooks.Prepare(p, key, launch));
             if (tab.Closing || stopping) return;
             if (manager.Active == tab) Activate(tab);
             tab.RefreshActivity();
@@ -203,7 +197,8 @@ public partial class MainWindow : Window
         try
         {
             await tab.Session.Completion;
-            if (tab.Session.Key == key) tab.Status = $"Exited ({tab.Session.ExitCode})";
+            if (tab.Session.Key == key && !tab.Closing)
+                tab.Status = tab.Session.ExitCode is int code ? $"Exited ({code})" : "Exited";
         }
         catch (Exception ex)
         {
@@ -222,7 +217,12 @@ public partial class MainWindow : Window
         if (tab.Session != null) hooks.Revoke(tab.Session.Key);
         try
         {
-            if (tab.Session != null) await tab.Session.DisposeAsync();
+            if (tab.Session != null)
+            {
+                // A failed stop must leave the session reusable for a retry.
+                if (!tab.Busy) await tab.Session.StopAsync();
+                await tab.Session.DisposeAsync();
+            }
             if (stopping) return;
             if (tab.Session != null) bridge.Post("dispose", tab.Session.Key);
             int index = manager.Tabs.IndexOf(tab);
@@ -233,7 +233,12 @@ public partial class MainWindow : Window
                 else Navigate(manager.Tabs[Math.Min(index, manager.Tabs.Count - 1)]);
             }
         }
-        catch (Exception ex) { Error(smoke ? ex.ToString() : ex.Message); }
+        catch (Exception ex)
+        {
+            tab.Closing = false;
+            tab.Status = "Failed";
+            Error(smoke ? ex.ToString() : ex.Message);
+        }
     }
 
     async void Handle(string action, int index)
@@ -325,6 +330,8 @@ public partial class MainWindow : Window
 
     async Task CheckFocusHandoffAsync()
     {
+        // The preceding modal dialog tests can leave the owner behind another window.
+        if (!IsActive) base.Activate();
         // Check the last rapid selection, then switch back and forth with layout in between.
         foreach (var index in new[] { 0, 1, 0 })
         {
@@ -338,7 +345,12 @@ public partial class MainWindow : Window
             for (int attempt = 0; ; attempt++)
             {
                 if (await Browser.CoreWebView2.ExecuteScriptAsync(check) == "true") break;
-                if (attempt == 50) throw new Exception($"Terminal focus handoff failed at tab {index}");
+                if (attempt == 50)
+                {
+                    var info = await Browser.CoreWebView2.ExecuteScriptAsync(
+                        "[sessions.size,active?.generation,document.hasFocus(),document.activeElement===active?.term.textarea]");
+                    throw new Exception($"Terminal focus handoff failed at tab {index}: activeWindow={IsActive}, browser={Browser.IsKeyboardFocusWithin}, visible={Browser.IsVisible}, web={info}");
+                }
                 await Task.Delay(40);
             }
         }
@@ -631,7 +643,15 @@ public partial class MainWindow : Window
             menu.PlacementTarget = row;
             menu.IsOpen = true;
             await System.Windows.Threading.Dispatcher.Yield();
-            var rename = (System.Windows.Controls.MenuItem)menu.Items[1];
+            if (menu.Items.Count != 3 || menu.Items[0] is not System.Windows.Controls.MenuItem { Header: "Start" })
+                throw new Exception("Restored session menu should offer Start, Edit, Rename");
+            var edit = (System.Windows.Controls.MenuItem)menu.Items[1];
+            edit.IsSubmenuOpen = true;
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            if (edit.Items.Count != 3 || !((System.Windows.Controls.MenuItem)edit.Items[2]).IsVisible)
+                throw new Exception("CLI submenu did not render");
+            edit.IsSubmenuOpen = false;
+            var rename = (System.Windows.Controls.MenuItem)menu.Items[2];
             _ = Dispatcher.InvokeAsync(() =>
             {
                 var dialog = OwnedWindows.OfType<RenameDialog>().Single();
@@ -653,10 +673,12 @@ public partial class MainWindow : Window
             menu.IsOpen = false;
             var tab = manager.Tabs[1];
             for (int i = 0; tab.Busy && i < 100; i++) await Task.Delay(50);
-            if (tab.Session == null || manager.Active != tab || manager.Tabs[0].Session != null)
-                throw new Exception("Restart targeted the wrong tab");
+            if (tab.Session == null || manager.Active != manager.Tabs[0] || manager.Tabs[0].Session != null)
+                throw new Exception("Background Start changed selection or targeted the wrong tab");
             await tab.Session.Completion.WaitAsync(TimeSpan.FromSeconds(10));
-            if (tab.Session.ExitCode != 0 || !Browser.IsVisible) throw new Exception("Restore launch failed");
+            if (tab.Session.ExitCode != 0 || Browser.IsVisible) throw new Exception("Restore launch failed");
+            manager.Active = tab;
+            await CheckSessionActionsAsync(tab, testStore);
             await RemoveAsync(tab);
             await RemoveAsync(manager.Tabs[0]);
             testStore.Save(manager.Tabs);

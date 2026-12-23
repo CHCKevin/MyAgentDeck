@@ -68,6 +68,15 @@ public partial class SessionManager : ObservableObject
     public Func<bool> Foreground { get; set; } = () => false;
     public bool IsViewing(SessionTab tab) => Active == tab && Foreground();
 
+    public static Profile SwitchTarget(SessionTab tab, Profile template) =>
+        (template with { WorkingDir = tab.Profile.WorkingDir }).WithLabel(tab.Profile.CustomName);
+
+    internal void SaveSwitch(SessionTab tab, Profile target, SessionStore store)
+    {
+        store.SaveProfiles(Tabs.Where(t => !t.Closing).Select(t => t == tab ? target : t.Profile));
+        tab.Profile = target;
+    }
+
     public void Switch(int index)
     {
         if (index >= 0 && index < Tabs.Count) Active = Tabs[index];
