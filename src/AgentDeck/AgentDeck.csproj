@@ -27,4 +27,19 @@
     <PackageReference Include="Microsoft.WindowsAppSDK.Runtime" Version="1.8.260921001" />
     <Content Include="Assets/**/*;profiles.default.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
+  <!-- Skip designer builds and WPF's temporary compilation project. -->
+  <Target Name="ReserveVisualStudioVersion" BeforeTargets="GetAssemblyAttributes"
+          Condition="'$(BuildingInsideVisualStudio)' == 'true' and '$(Configuration)' == 'Release'
+                     and '$(DesignTimeBuild)' != 'true' and '$(BuildingProject)' == 'true'
+                     and '$(MSBuildProjectName)' == 'AgentDeck' and '$(InformationalVersion)' == 'dev'">
+    <Exec Command="pwsh -NoProfile -NonInteractive -File &quot;$(MSBuildProjectDirectory)\..\..\scripts\Reserve-VsVersion.ps1&quot;"
+          ConsoleToMSBuild="true" StandardOutputImportance="Low">
+      <Output TaskParameter="ConsoleOutput" PropertyName="_DeckVersion" />
+    </Exec>
+    <PropertyGroup>
+      <InformationalVersion>$(_DeckVersion.Split('|')[0])</InformationalVersion>
+      <FileVersion>$(_DeckVersion.Split('|')[1])</FileVersion>
+    </PropertyGroup>
+    <Message Importance="High" Text="AgentDeck v$(InformationalVersion)" />
+  </Target>
 </Project>

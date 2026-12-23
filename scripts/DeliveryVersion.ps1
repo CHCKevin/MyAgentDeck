@@ -17,7 +17,8 @@ function Invoke-DeckDelivery {
         [string]$OutputRoot,
         [ValidateSet('Test','Release')]$Kind,
         [scriptblock]$Build,
-        [scriptblock]$Clock = { [datetimeoffset]::UtcNow }
+        [scriptblock]$Clock = { [datetimeoffset]::UtcNow },
+        [switch]$ReserveOnly
     )
     $ErrorActionPreference = 'Stop'
     $null = [IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($StatePath))
@@ -48,11 +49,18 @@ function Invoke-DeckDelivery {
         $id = [guid]::NewGuid().ToString('N')
         $temp = "$StatePath.$id.tmp"
         $stageDir = Join-Path $OutputRoot ".build-$id"
-        $null = [IO.Directory]::CreateDirectory($stageDir)
         try {
-            & $Build $info $stageDir | Out-Host
+            if (!$ReserveOnly) {
+                $null = [IO.Directory]::CreateDirectory($stageDir)
+                & $Build $info $stageDir | Out-Host
+            }
             $json = [ordered]@{ date = $iso; sequence = $sequence; version = $info.Number } | ConvertTo-Json
             [IO.File]::WriteAllText($temp, $json)
+            # VS compiles after this process exits. Never reuse a reserved number.
+            if ($ReserveOnly) {
+                [IO.File]::Move($temp, $StatePath, $true)
+                return $info
+            }
             [IO.Directory]::Move($stageDir, $destination)
             try { [IO.File]::Move($temp, $StatePath, $true) }
             catch {
@@ -61,7 +69,7 @@ function Invoke-DeckDelivery {
             }
         } finally {
             [IO.File]::Delete($temp)
-            if (Test-Path -LiteralPath $stageDir) {
+            if (!$ReserveOnly -and (Test-Path -LiteralPath $stageDir)) {
                 Remove-Item -LiteralPath $stageDir -Recurse -Force
             }
         }
