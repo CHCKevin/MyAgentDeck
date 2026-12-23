@@ -148,6 +148,8 @@ SessionManager 保留原始集合，SessionListViewModel 依 SessionGroupPolicy 
 
 ## 9. 本機交付版本
 
+Visual Studio 的 AgentDeck Release Build 與 Rebuild 在 SDK 產生組件屬性前，由 MSBuild 呼叫 PowerShell 7.2 以上的 Reserve-VsVersion.ps1，透過 DeliveryVersion.ps1 共用交付鎖與流水號。先原子寫入保留號碼，再將產品及檔案版本注入主程式，保留原本的 bin/Release/net8.0-windows 輸出位置。取號失敗時停止建置，取號後編譯失敗可能跳號。驗收時確認視窗顯示 vYYDDD.NN，EXE 與 DLL 的產品及檔案版本一致。VS 判定為最新而略過建置、設計期、WPF 暫存專案、Debug 與一般 CLI 不取號。交付腳本仍自行指定版本。
+
 交付版本採台灣時間取號。DeliveryVersion.ps1 在 version.json.lock 上取得獨占檔案鎖，讀取同帳戶跨分支共用的日期及流水號。另一個交付同時進入會收到鎖定錯誤。日期倒退、紀錄不一致或目錄衝突時停止。單日上限 65534，配合 Windows 數字版號欄位。
 
 Build-AgentDeck.ps1 注入 FileVersion 及 InformationalVersion，核對 EXE 與 DLL 資源後才將暫存目錄移至交付位置，再以同目錄暫存檔替換紀錄。寫入失敗會嘗試退回暫存目錄。程序若在兩次移動之間異常中止，應先核對交付目錄與紀錄，再繼續取號。MainWindow 從自身組件讀版本，舊執行檔不會因後續取號而改變顯示。
@@ -189,3 +191,4 @@ Build-AgentDeck.ps1 注入 FileVersion 及 InformationalVersion，核對 EXE 與
 | 2026-12-22 | 終端區攔截右鍵，有選取時複製，成功且選取未變才清除。無選取時透過 term.paste 貼上純文字，保留 CLI 的 Ctrl + V | 非同步操作完成時核對工作階段實例與啟用序號，避免切換或重啟後誤貼或清除新選取。剪貼簿拒絕存取時不變更終端內容 |
 | 2026-12-22 | 保留共用 WebView2，切換工作階段時由 WPF 先交接原生焦點，再啟用網頁終端 | 單獨調整輸入框位置或分離 WebView2 都曾重現問題。實機驗證原生焦點交接後，切回工作階段的注音定位恢復正常 |
 | 2026-12-23 | Start／Stop 共用選項及 Edit 子選單已實作 | 保留工作目錄和原列，切換 CLI 時維持原執行狀態，中斷程序前先確認 |
+| 2026-12-23 | VS Release 實際建置與交付共用流水號，取代僅交付取號的限制 | 支援直接從 IDE 執行並辨識版本，編譯失敗可跳號，避免並行重號 |

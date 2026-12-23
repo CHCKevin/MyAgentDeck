@@ -26,8 +26,11 @@ try {
     try {
         Assert-DeliveryFailure { Invoke-DeckDelivery $state "$root/test-b" Test $fake { $day } } 'version.json.lock'
     } finally { $lock.Dispose() }
+    $reserved = Invoke-DeckDelivery $state "$root/Release" Release -ReserveOnly -Clock { $day }
+    Assert-VersionCheck ($reserved.Product -eq '26355.02') 'VS reservation'
+    Assert-VersionCheck (!(Test-Path "$root/Release/26355.02")) 'VS keeps the normal output path'
     $second = Invoke-DeckDelivery $state "$root/Release" Release $fake { $day }
-    Assert-VersionCheck ($second.Product -eq '26355.02') 'shared sequence'
+    Assert-VersionCheck ($second.Product -eq '26355.03') 'shared sequence'
     $third = Invoke-DeckDelivery $state "$root/test-c" Test $fake { $day.AddDays(1) }
     Assert-VersionCheck ($third.Product -eq '26356.01-test') 'next day'
     Assert-DeliveryFailure { Invoke-DeckDelivery $state "$root/test-a" Test $fake { $day } } 'clock'
