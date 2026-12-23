@@ -36,10 +36,22 @@
   <Setter Property="Foreground" Value="{StaticResource Ink}"/>
   <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="MenuItem">
    <Border Name="Box" Background="Transparent" CornerRadius="4" Padding="12,7">
-    <ContentPresenter ContentSource="Header" RecognizesAccessKey="True"/>
+    <DockPanel>
+     <TextBlock Name="Tick" DockPanel.Dock="Left" Width="20" Text="✓" Visibility="Hidden" Foreground="#82B3FF"/>
+     <TextBlock Name="Arrow" DockPanel.Dock="Right" Margin="16,0,0,0" Text="›" Visibility="Collapsed"/>
+     <Popup Name="PART_Popup" Placement="Right" PlacementTarget="{Binding ElementName=Box}"
+            IsOpen="{Binding IsSubmenuOpen, RelativeSource={RelativeSource TemplatedParent}}" AllowsTransparency="True" Focusable="False">
+      <Border Background="{StaticResource Surface}" BorderBrush="{StaticResource Edge}" BorderThickness="1" Padding="4" CornerRadius="6">
+       <ItemsPresenter KeyboardNavigation.DirectionalNavigation="Cycle"/>
+      </Border>
+     </Popup>
+     <ContentPresenter ContentSource="Header" RecognizesAccessKey="True"/>
+    </DockPanel>
    </Border>
    <ControlTemplate.Triggers>
     <Trigger Property="IsHighlighted" Value="True"><Setter TargetName="Box" Property="Background" Value="{StaticResource Hover}"/></Trigger>
+    <Trigger Property="HasItems" Value="True"><Setter TargetName="Arrow" Property="Visibility" Value="Visible"/></Trigger>
+    <Trigger Property="IsChecked" Value="True"><Setter TargetName="Tick" Property="Visibility" Value="Visible"/></Trigger>
     <Trigger Property="IsEnabled" Value="False"><Setter Property="Foreground" Value="#9AA8BE"/></Trigger>
    </ControlTemplate.Triggers>
   </ControlTemplate></Setter.Value></Setter>

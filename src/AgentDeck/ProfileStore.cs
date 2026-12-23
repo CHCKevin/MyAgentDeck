@@ -66,9 +66,10 @@ sealed class SessionStore(string file)
 {
     public Profile[] Load() => File.Exists(file) ? ProfileStore.Read(file, true) : [];
 
-    public void Save(IEnumerable<SessionTab> tabs)
+    public void Save(IEnumerable<SessionTab> tabs) => SaveProfiles(tabs.Where(t => !t.Closing).Select(t => t.Profile));
+
+    public void SaveProfiles(IEnumerable<Profile> profiles)
     {
-        var profiles = tabs.Where(t => !t.Closing).Select(t => t.Profile).ToArray();
         var temp = file + "." + Guid.NewGuid() + ".tmp";
         try
         {

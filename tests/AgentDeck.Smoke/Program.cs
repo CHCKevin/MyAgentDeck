@@ -84,7 +84,7 @@ try
         {
             await session.RestartAsync();
             await session.Completion.WaitAsync(TimeSpan.FromSeconds(6));
-            if (session.ExitCode != 0 || session.State != SessionState.Exited || session.Key.Generation != i ||
+            if (session.IsAlive || session.ExitCode != 0 || session.State != SessionState.Exited || session.Key.Generation != i ||
                 !batches.Any(b => b.Key == session.Key && b.Data.Contains("完成")))
                 throw new Exception("Restart failed");
         }
@@ -119,8 +119,13 @@ try
     Console.WriteLine("PASS EOF only after exit");
     var blocked = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
     var busy = new TerminalSession(CommandResolver.Resolve("pwsh", cwd, "-NoProfile", "-Command",
-        "while ($true) { [Console]::WriteLine('x' * 4096) }"), (_, ct) =>
+        "while ($true) { [Console]::WriteLine('x' * 4096) }"), (batch, ct) =>
     {
+        if (batch.Key.Generation > 1)
+        {
+            batches.Add(batch);
+            return Task.CompletedTask;
+        }
         blocked.TrySetResult();
         return Task.Delay(Timeout.Infinite, ct);
     });
@@ -129,10 +134,20 @@ try
         await busy.RestartAsync();
         await blocked.Task.WaitAsync(TimeSpan.FromSeconds(6));
         await Task.Delay(300);
-        await busy.RestartAsync().WaitAsync(TimeSpan.FromSeconds(6));
+        var original = busy.Key;
+        if (!busy.IsAlive) throw new Exception("Busy process should be alive");
+        await Task.WhenAll(busy.StopAsync(), busy.StopAsync()).WaitAsync(TimeSpan.FromSeconds(6));
+        if (busy.IsAlive || busy.Key != original || busy.State != SessionState.Exited || !busy.Completion.IsCompletedSuccessfully)
+            throw new Exception("Blocked output did not stop cleanly");
+        await busy.RestartAsync((_, _) => CommandResolver.Resolve("pwsh", cwd, "-NoProfile",
+            "-Command", "Write-Host 'replacement'")).WaitAsync(TimeSpan.FromSeconds(6));
+        await busy.Completion.WaitAsync(TimeSpan.FromSeconds(6));
+        if (busy.Key != (original with { Generation = original.Generation + 1 }) || busy.ExitCode != 0 ||
+            !batches.Any(b => b.Key == busy.Key && b.Data.Contains("replacement")))
+            throw new Exception("Replacement launch failed");
     }
     finally { await busy.DisposeAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(6)); }
-    Console.WriteLine("PASS blocked restart + shutdown");
+    Console.WriteLine("PASS blocked stop + replacement launch + shutdown");
 }
 catch (Exception e) { Console.Error.WriteLine(e); return 1; }
 return 0;

@@ -12,6 +12,7 @@ public sealed class TerminalSession(Launch launch, Func<OutputBatch, Cancellatio
     Task completion = Task.CompletedTask;
     volatile SessionState state;
     public SessionState State => state;
+    public bool IsAlive => current is { Exit.IsCompletedSuccessfully: false };
     public SessionKey Key { get; private set; } = new(Guid.NewGuid(), 0);
     public Task Completion => completion;
     public int? ExitCode { get; private set; }
@@ -53,7 +54,7 @@ public sealed class TerminalSession(Launch launch, Func<OutputBatch, Cancellatio
         try
         {
             lifetime.Token.ThrowIfCancellationRequested();
-            await StopAsync();
+            await StopCoreAsync();
             Key = Key with { Generation = Key.Generation + 1 };
             ExitCode = null;
             state = SessionState.Starting;
@@ -92,12 +93,29 @@ public sealed class TerminalSession(Launch launch, Func<OutputBatch, Cancellatio
         finally { await process.DisposeAsync(); }
     }
 
-    async Task StopAsync()
+    public async Task StopAsync()
+    {
+        await gate.WaitAsync();
+        try { await StopCoreAsync(); }
+        finally { gate.Release(); }
+    }
+
+    async Task StopCoreAsync()
     {
         if (current == null) return;
         state = SessionState.Stopping;
         output!.Cancel();
-        await current.DisposeAsync();
+        try
+        {
+            await current.DisposeAsync();
+            // A cancelled pump may finish before ObserveAsync records the process exit.
+            ExitCode = await current.Exit;
+        }
+        catch
+        {
+            state = current.Exit.IsCompletedSuccessfully ? SessionState.Exited : SessionState.Failed;
+            throw;
+        }
         try { await completion; }
         catch when (completion.IsFaulted) { /* Completion exposes the original error. */ }
         output.Dispose();
@@ -108,8 +126,6 @@ public sealed class TerminalSession(Launch launch, Func<OutputBatch, Cancellatio
     public async ValueTask DisposeAsync()
     {
         lifetime.Cancel();
-        await gate.WaitAsync();
-        try { await StopAsync(); }
-        finally { gate.Release(); }
+        await StopAsync();
     }
 }

@@ -47,11 +47,16 @@
     </Style>
     <Style x:Key="SessionStyle" TargetType="ListBoxItem">
     <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ListBoxItem">
-     <Border Name="Row" Padding="8" Background="Transparent" CornerRadius="7" Margin="0,2"
+     <Border Name="Row" Padding="8" Background="Transparent" CornerRadius="7" Margin="0,2" PreviewMouseRightButtonDown="KeepSelection"
              ToolTip="{Binding Details}" ToolTipOpening="RefreshDetails" ToolTipService.ShowDuration="30000">
       <Border.ContextMenu>
-       <ContextMenu DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}">
-        <MenuItem Header="Restart" Click="RestartClick"/>
+       <ContextMenu Opened="SessionMenuOpened" DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}">
+        <MenuItem Header="Start" Click="SessionActionClick"/>
+        <MenuItem Header="Edit">
+         <MenuItem Header="Claude Code" Tag="Claude" Click="SessionActionClick"/>
+         <MenuItem Header="Codex CLI" Tag="Codex" Click="SessionActionClick"/>
+         <MenuItem Header="Antigravity CLI" Tag="Antigravity" Click="SessionActionClick"/>
+        </MenuItem>
         <MenuItem Header="Rename" Click="RenameClick"/>
        </ContextMenu>
       </Border.ContextMenu>
