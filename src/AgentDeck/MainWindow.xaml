@@ -30,7 +30,8 @@
   <Border DockPanel.Dock="Bottom" BorderBrush="#30394B" BorderThickness="0,1,0,0" Margin="4,10,4,0" Padding="0,9,0,0">
    <TextBlock Name="VersionLabel" FontSize="12" Foreground="#A5B0C6"/>
   </Border>
-  <ListBox Name="List" Background="Transparent" BorderThickness="0" ScrollViewer.HorizontalScrollBarVisibility="Disabled" SelectionChanged="Selected" IsSynchronizedWithCurrentItem="False">
+  <ListBox Name="List" Background="Transparent" BorderThickness="0" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+           PreviewMouseDown="BeginListClick" SelectionChanged="Selected" IsSynchronizedWithCurrentItem="False">
    <ListBox.Resources>
     <Style x:Key="HeaderStyle" TargetType="ListBoxItem">
      <Setter Property="Focusable" Value="False"/>
@@ -70,7 +71,26 @@
    </Style>
    <DataTemplate DataType="{x:Type local:SessionTab}">
     <DockPanel>
-     <TextBlock DockPanel.Dock="Left" Foreground="#82B3FF" Margin="0,0,8,0" Text="{Binding Number, StringFormat='#{0}'}"/>
+     <StackPanel DockPanel.Dock="Left" Margin="0,0,8,0">
+      <TextBlock Foreground="#82B3FF" Text="{Binding Number, StringFormat='#{0}'}"/>
+      <Ellipse Name="StatusChangeMarker" Width="5" Height="5" Margin="0,3,0,0"
+               Fill="{Binding StatusColor}" HorizontalAlignment="Center" IsHitTestVisible="False">
+       <Ellipse.Style>
+        <Style TargetType="Ellipse">
+         <Setter Property="Visibility" Value="Collapsed"/>
+         <Style.Triggers>
+          <MultiDataTrigger>
+           <MultiDataTrigger.Conditions>
+            <Condition Binding="{Binding HasStatusChange}" Value="True"/>
+            <Condition Binding="{Binding Tag, RelativeSource={RelativeSource AncestorType=ListBox}}" Value="False"/>
+           </MultiDataTrigger.Conditions>
+           <Setter Property="Visibility" Value="Visible"/>
+          </MultiDataTrigger>
+         </Style.Triggers>
+        </Style>
+       </Ellipse.Style>
+      </Ellipse>
+     </StackPanel>
      <StackPanel>
       <DockPanel>
        <Button DockPanel.Dock="Right" Content="×" Click="CloseTab" Background="Transparent" Padding="6,0" Foreground="#B2BDD2" AutomationProperties.Name="關閉工作階段"/>

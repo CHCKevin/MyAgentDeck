@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using AgentDeck.Core;
 
 namespace AgentDeck;
@@ -17,6 +18,7 @@ public partial class MainWindow
 {
     SessionListViewModel sidebar = null!;
     bool updatingList;
+    SessionTab? clickTarget;
 
     void InitializeSessionList()
     {
@@ -28,6 +30,8 @@ public partial class MainWindow
         }
         sidebar = new(manager, settings);
         sidebar.Changed += RenderList;
+        sidebar.ActiveRegrouped += HighlightActive;
+        List.AddHandler(Mouse.MouseDownEvent, new MouseButtonEventHandler(EndListClick), handledEventsToo: true);
         sidebar.Save += value =>
         {
             if (smoke) return;
@@ -41,7 +45,8 @@ public partial class MainWindow
     void RenderList()
     {
         GroupMode.Content = sidebar.Grouped ? "依開啟順序" : "狀態分組";
-        GroupMode.ToolTip = sidebar.Grouped ? "切回原始排列" : "依狀態即時分組";
+        GroupMode.ToolTip = sidebar.Grouped ? "切回原始排列" : "依狀態分組，點選造成的移動會延後 3 秒";
+        List.Tag = sidebar.Grouped;
         // Replacing the projection clears ListBox selection. Never feed that back to the PTY.
         updatingList = true;
         try
@@ -61,8 +66,23 @@ public partial class MainWindow
 
     void Selected(object sender, RoutedEventArgs e)
     {
-        if (!updatingList && !stopping && List.SelectedItem is SessionTab tab) manager.Active = tab;
+        if (updatingList || stopping || List.SelectedItem is not SessionTab tab) return;
+        if (clickTarget == tab)
+        {
+            clickTarget = null;
+            sidebar.SelectFromClick(tab);
+        }
+        else manager.Active = tab;
     }
+
+    void BeginListClick(object sender, MouseButtonEventArgs e)
+    {
+        // ListBoxItem updates selection while handling the matching bubbling mouse event.
+        clickTarget = e.ChangedButton == MouseButton.Left && e.OriginalSource is DependencyObject source &&
+            ItemsControl.ContainerFromElement(List, source) is ListBoxItem { Content: SessionTab tab } ? tab : null;
+    }
+
+    void EndListClick(object sender, MouseButtonEventArgs e) => clickTarget = null;
 
     void ActiveChanged(object? sender, PropertyChangedEventArgs e)
     {
