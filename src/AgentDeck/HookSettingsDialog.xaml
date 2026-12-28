@@ -59,5 +59,17 @@
    </ScrollViewer>
   </DockPanel>
  </TabItem>
+ <TabItem Header="一般" Padding="16,6" Name="GeneralPage">
+  <DockPanel Margin="24">
+   <Button DockPanel.Dock="Bottom" IsCancel="True" Content="關閉" HorizontalAlignment="Right"/>
+   <StackPanel>
+    <TextBlock Text="工作階段啟動" FontSize="22" FontWeight="SemiBold" Foreground="White"/>
+    <CheckBox Name="DefaultAdministratorBox" Style="{StaticResource DeckCheckBox}" Margin="0,14,0,6"
+              Content="預設以系統管理員身分啟動工作階段" Click="SaveElevationPreference"/>
+    <TextBlock Foreground="#ACBAD2" TextWrapping="Wrap" Text="此設定適用於新工作階段及未指定權限的既有工作階段。每次以系統管理員身分啟動時，Windows 可能要求確認。"/>
+    <TextBlock Name="ElevationNotice" Foreground="#FFDE74" Margin="0,18,0,0" TextWrapping="Wrap"/>
+   </StackPanel>
+  </DockPanel>
+ </TabItem>
  </TabControl>
 </Window>

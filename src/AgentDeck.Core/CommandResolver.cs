@@ -2,6 +2,7 @@ namespace AgentDeck.Core;
 
 public record Launch(string App, string[] Args, string Directory, bool Verbatim = false)
 {
+    public bool RunAsAdministrator { get; init; }
     public IDictionary<string, string>? ChildEnvironment { get; init; }
 }
 

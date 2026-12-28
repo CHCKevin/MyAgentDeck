@@ -15,6 +15,8 @@ public partial class MainWindow
     NotificationCoordinator notifications = null!;
     NotificationSettings options = new();
     string storageError = "";
+    bool defaultRunAsAdministrator = true;
+    string elevationStorageNotice = "";
 
     void InitializeNotifications()
     {
@@ -22,6 +24,12 @@ public partial class MainWindow
         {
             try { options = preferences.Load(); }
             catch (Exception) { storageError = "無法讀取 settings.json，暫用預設值。請檢查檔案。"; }
+            try { defaultRunAsAdministrator = preferences.LoadDefaultRunAsAdministrator(); }
+            catch (Exception)
+            {
+                defaultRunAsAdministrator = false;
+                elevationStorageNotice = "無法讀取啟動設定，暫以一般權限為預設。請檢查 settings.json。";
+            }
         }
         notifications = new(options, () => Environment.TickCount64);
         manager.Foreground = () => smoke || (IsActive && WindowState != WindowState.Minimized);
@@ -57,6 +65,21 @@ public partial class MainWindow
     }
 
     string Diagnostic() => (storageError + "  " + toast.Diagnostic).Trim();
+
+    string SaveDefaultRunAsAdministrator(bool value)
+    {
+        defaultRunAsAdministrator = value;
+        if (smoke) return "";
+        try
+        {
+            preferences.SaveDefaultRunAsAdministrator(value);
+            return elevationStorageNotice = "已儲存。";
+        }
+        catch (Exception)
+        {
+            return elevationStorageNotice = "本次變更未儲存。請檢查 settings.json 格式及寫入權限。";
+        }
+    }
 
     string SaveNotifications(NotificationSettings value)
     {

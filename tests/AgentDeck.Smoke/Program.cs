@@ -4,12 +4,18 @@ using System.Text;
 
 try
 {
+    if (args.Contains("--elevation"))
+    {
+        await ElevationChecks.RunAsync();
+        return 0;
+    }
     NotificationChecks.Run();
     GroupingChecks.Run();
     if (args.Contains("--grouping")) return 0;
     if (args.Contains("--notifications")) return 0;
     await HookChecks.Run();
     if (args.Contains("--hooks")) return 0;
+    await ElevationChecks.RunAsync();
     var cwd = Environment.CurrentDirectory;
     async Task Probe(string command, string pattern, string? input, params string[] arguments)
     {

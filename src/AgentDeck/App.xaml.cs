@@ -24,6 +24,8 @@ internal static class Entry
     [STAThread]
     public static int Main(string[] args)
     {
+        if (args is ["--agentdeck-elevated", ..])
+            return Core.ElevatedHost.RunAsync(args).GetAwaiter().GetResult();
         if (args is ["--agentdeck-hook", ..])
         {
             if (args.Length != 2 || Environment.GetEnvironmentVariable("AGENTDECK_CLI") != args[1]) return 0;

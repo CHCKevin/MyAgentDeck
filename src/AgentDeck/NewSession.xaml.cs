@@ -10,11 +10,13 @@ public partial class NewSession : Window
 {
     public Profile Result { get; private set; } = null!;
     public Launch Launch { get; private set; } = null!;
+    readonly bool defaultRunAsAdministrator;
     CancellationTokenSource? lookup;
     Task<string[]>? results;
 
-    public NewSession(Profile[] profiles)
+    public NewSession(Profile[] profiles, bool defaultRunAsAdministrator = true)
     {
+        this.defaultRunAsAdministrator = defaultRunAsAdministrator;
         InitializeComponent();
         Profiles.ItemsSource = profiles.Append(new Profile("自訂", "Custom", @"D:\working\", "", [], "#B8A1FF"));
         Profiles.SelectedIndex = 0;
@@ -29,6 +31,7 @@ public partial class NewSession : Window
         Executable.Text = p.Command;
         Folder.Text = p.WorkingDir;
         Arguments.Text = JsonSerializer.Serialize(p.Args);
+        AdministratorBox.IsChecked = p.RunAsAdministrator ?? defaultRunAsAdministrator;
     }
 
     void DismissFolders(object? sender, EventArgs e)
@@ -125,7 +128,8 @@ public partial class NewSession : Window
             {
                 Command = Executable.Text.Trim(),
                 Args = args,
-                WorkingDir = Environment.ExpandEnvironmentVariables(Folder.Text.Trim())
+                WorkingDir = Environment.ExpandEnvironmentVariables(Folder.Text.Trim()),
+                RunAsAdministrator = AdministratorBox.IsChecked == true
             };
             Launch = CommandResolver.Resolve(Result.Command, Result.WorkingDir, args);
             DialogResult = true;

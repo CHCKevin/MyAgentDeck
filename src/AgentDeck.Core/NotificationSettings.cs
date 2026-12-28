@@ -41,6 +41,27 @@ public sealed class SettingsStore(string path)
 
     public SessionListSettings LoadList() => ParseList(Read());
 
+    static bool ParseDefaultRunAsAdministrator(JsonObject root)
+    {
+        if (!root.TryGetPropertyValue("sessionLaunch", out var node)) return true;
+        if (node is not JsonObject launch) throw new JsonException();
+        if (!launch.TryGetPropertyValue("defaultRunAsAdministrator", out var setting)) return true;
+        return setting is JsonValue value && value.TryGetValue<bool>(out var elevated)
+            ? elevated : throw new JsonException();
+    }
+
+    public bool LoadDefaultRunAsAdministrator() => ParseDefaultRunAsAdministrator(Read());
+
+    public void SaveDefaultRunAsAdministrator(bool elevated)
+    {
+        var root = Read();
+        _ = ParseDefaultRunAsAdministrator(root);
+        var launch = (JsonObject?)root["sessionLaunch"];
+        if (launch == null) root["sessionLaunch"] = launch = new();
+        launch["defaultRunAsAdministrator"] = elevated;
+        Write(root);
+    }
+
     public void SaveList(SessionListSettings view)
     {
         var root = Read();

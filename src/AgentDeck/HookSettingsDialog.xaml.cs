@@ -11,12 +11,16 @@ public partial class HookSettingsDialog : Window
     bool enable;
 
     readonly Func<NotificationSettings, string> save;
+    readonly Func<bool, string> saveDefaultRunAsAdministrator;
     NotificationSettings preferences;
 
     public HookSettingsDialog(HookSettingsViewModel vm, NotificationSettings settings,
-        string diagnostic, Func<NotificationSettings, string> save)
+        string diagnostic, Func<NotificationSettings, string> save,
+        bool defaultRunAsAdministrator, Func<bool, string> saveDefaultRunAsAdministrator,
+        string elevationStorageNotice = "")
     {
         this.save = save;
+        this.saveDefaultRunAsAdministrator = saveDefaultRunAsAdministrator;
         preferences = settings;
         this.vm = vm;
         InitializeComponent();
@@ -31,7 +35,12 @@ public partial class HookSettingsDialog : Window
         InterruptedBox.IsChecked = settings.Interrupted;
         ExitedBox.IsChecked = settings.Exited;
         Notice.Text = diagnostic;
+        DefaultAdministratorBox.IsChecked = defaultRunAsAdministrator;
+        ElevationNotice.Text = elevationStorageNotice;
     }
+
+    void SaveElevationPreference(object sender, RoutedEventArgs e) =>
+        ElevationNotice.Text = saveDefaultRunAsAdministrator(DefaultAdministratorBox.IsChecked == true);
 
     void SavePreferences(object sender, RoutedEventArgs e)
     {

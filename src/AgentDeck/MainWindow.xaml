@@ -17,7 +17,7 @@
      </Button.ToolTip>
     </Button>
     <Button DockPanel.Dock="Right" FontFamily="Segoe MDL2 Assets" Content="&#xE713;" Background="Transparent"
-            Foreground="#B2BDD2" Padding="5" ToolTip="Hooks 與通知設定" AutomationProperties.Name="Hooks 與通知設定" Click="HookSettingsClick"/>
+            Foreground="#B2BDD2" Padding="5" ToolTip="AgentDeck 設定" AutomationProperties.Name="AgentDeck 設定" Click="HookSettingsClick"/>
     <TextBlock FontWeight="SemiBold" FontSize="21"><Run Foreground="#64E1BC">&gt;_ </Run>AgentDeck</TextBlock>
    </DockPanel>
    <Button Name="NewButton" Content="＋  New CLI" Background="#64E1BC" Foreground="#0A2D26" FontWeight="SemiBold" IsEnabled="False" Click="NewClick" Padding="10"/>
@@ -59,6 +59,7 @@
          <MenuItem Header="Antigravity CLI" Tag="Antigravity" Click="SessionActionClick"/>
         </MenuItem>
         <MenuItem Header="Rename" Click="RenameClick"/>
+        <MenuItem Header="以系統管理員身分執行" IsCheckable="True" Click="SessionElevationClick"/>
        </ContextMenu>
       </Border.ContextMenu>
       <ContentPresenter/>
@@ -94,6 +95,17 @@
      <StackPanel>
       <DockPanel>
        <Button DockPanel.Dock="Right" Content="×" Click="CloseTab" Background="Transparent" Padding="6,0" Foreground="#B2BDD2" AutomationProperties.Name="關閉工作階段"/>
+       <TextBlock DockPanel.Dock="Right" FontFamily="Segoe MDL2 Assets" Text="&#xEA18;" Margin="5,0"
+                  Foreground="#FFDE74" ToolTip="目前以系統管理員身分執行" AutomationProperties.Name="目前以系統管理員身分執行">
+        <TextBlock.Style>
+         <Style TargetType="TextBlock">
+          <Setter Property="Visibility" Value="Collapsed"/>
+          <Style.Triggers>
+           <DataTrigger Binding="{Binding IsElevated}" Value="True"><Setter Property="Visibility" Value="Visible"/></DataTrigger>
+          </Style.Triggers>
+         </Style>
+        </TextBlock.Style>
+       </TextBlock>
        <TextBlock Name="SessionTitle" Text="{Binding Title}" Foreground="#F1F5FC" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
       </DockPanel>
       <TextBlock Name="SessionStatus" Margin="0,3,0,0" FontSize="12" Foreground="#ABB6CA" TextTrimming="CharacterEllipsis"><Run Foreground="{Binding Profile.BadgeColor}" Text="{Binding Profile.CliType,Mode=OneWay}"/> · <Run Foreground="{Binding StatusColor}" Text="{Binding DisplayStatus,Mode=OneWay}"/></TextBlock>
