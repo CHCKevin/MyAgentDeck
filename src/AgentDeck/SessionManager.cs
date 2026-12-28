@@ -12,8 +12,9 @@ public partial class SessionTab(Profile initialProfile) : ObservableObject
     [ObservableProperty] int number;
     [ObservableProperty] bool hasStatusChange;
     public TerminalSession? Session { get; set; }
+    public bool IsElevated => Session is { IsAlive: true, IsElevated: true };
     public bool Busy, Closing;
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(StatusColor), nameof(DisplayStatus), nameof(Details))]
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(StatusColor), nameof(DisplayStatus), nameof(Details), nameof(IsElevated))]
     string status = "未啟動";
     public string StatusColor => Status switch
     {
@@ -50,6 +51,7 @@ public partial class SessionTab(Profile initialProfile) : ObservableObject
         Status = Activity.Current.State == "Unknown" ? "狀態未明" : Activity.Current.State;
         OnPropertyChanged(nameof(DisplayStatus));
         OnPropertyChanged(nameof(Details));
+        OnPropertyChanged(nameof(IsElevated));
     }
 
     public void UpdateActivity(string? activity, bool visible)
@@ -70,9 +72,10 @@ public partial class SessionManager : ObservableObject
     public bool IsViewing(SessionTab tab) => Active == tab && Foreground();
 
     public static Profile SwitchTarget(SessionTab tab, Profile template) =>
-        (template with { WorkingDir = tab.Profile.WorkingDir }).WithLabel(tab.Profile.CustomName);
+        (template with { WorkingDir = tab.Profile.WorkingDir, RunAsAdministrator = tab.Profile.RunAsAdministrator })
+        .WithLabel(tab.Profile.CustomName);
 
-    internal void SaveSwitch(SessionTab tab, Profile target, SessionStore store)
+    internal void SaveProfile(SessionTab tab, Profile target, SessionStore store)
     {
         store.SaveProfiles(Tabs.Where(t => !t.Closing).Select(t => t == tab ? target : t.Profile));
         tab.Profile = target;

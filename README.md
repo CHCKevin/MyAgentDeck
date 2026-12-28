@@ -30,6 +30,16 @@ dotnet run --project src/AgentDeck
 
 按 **Ctrl + N** 或 **＋ New CLI**，選擇 PowerShell、Claude Code、Codex CLI、Antigravity CLI 或自訂指令。請先安裝要使用的 CLI。預設工作目錄為 `D:\working\`，可在對話框改成專案目錄。參數使用 JSON 字串陣列，例如 `["-NoLogo"]`。
 
+### 工作階段權限
+
+請以一般權限開啟 AgentDeck.exe。若主程式已提權，啟動一般工作階段時會提示重新開啟。新工作階段預設以系統管理員身分執行，舊紀錄未指定權限時沿用全域預設。可在齒輪 →「一般」更改預設，或在新增時取消勾選。既有工作階段請先停止，再用右鍵選單調整權限。執行中的管理員終端會顯示盾牌。
+
+啟動、重新啟動或切換正在執行的 CLI 時可能出現 Windows UAC。只支援目前帳戶提權。取消後可再按 Start，或改用一般權限。若切換時已停止原 CLI，取消不會恢復原程序。還原清單和切換頁籤不會要求提權。
+
+管理員終端中的 AI、建置腳本與安裝工具都可能變更系統。請先確認專案、指令和 Hooks 可信。處理陌生專案時建議取消勾選。
+
+### 啟動範本與工作目錄
+
 首次啟動會建立 `%LOCALAPPDATA%\AgentDeck\profiles.json`。每次開啟新增對話框時重讀設定。預設檔位於 [profiles.default.json](src/AgentDeck/profiles.default.json)。啟動前請確認指令與目錄可信。
 
 在「工作目錄」輸入 `D:\worki`，或使用預設 Profile 時直接輸入 `worki`，即可看到符合的本機資料夾。按 ↑／↓ 選取，再按 Tab 或 Enter 補完，也可直接點選。補完後可繼續輸入下一層。Esc 收起清單，沒有符合項目時 Tab 會移到下一欄。
@@ -99,6 +109,14 @@ dotnet run --project src/AgentDeck -- --smoke
 ```
 
 測試會短暫開啟視窗，自動驗證三個 PowerShell 頁籤的輸出、切換、重啟、中文往返、縮放及關閉。加上 `--cli` 會另檢查三款 AI CLI 的版本輸出。結果寫在建置輸出目錄的 smoke.log。
+
+桌面測試請從一般權限啟動。測試固定使用一般權限，避免觸發 UAC。可用 `dotnet run --project tests/AgentDeck.Smoke -- --elevation` 單獨測試模擬拒絕、重試、斷線和管道驗證。
+
+實機驗收時請從一般權限的 AgentDeck.exe 分別開啟勾選及未勾選管理員權限的 PowerShell，執行下列唯讀檢查。管理員頁籤應回傳 True 並顯示盾牌，一般頁籤應回傳 False。另開一列取消 UAC，確認不會啟動 CLI，再按 Start 重試。
+
+```powershell
+([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
+```
 
 ### 核心測試
 

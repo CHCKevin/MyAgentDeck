@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.IO;
 using System.Reflection;
+using System.Security.Principal;
 using System.Windows;
 using System.Windows.Input;
 using System.Windows.Threading;
@@ -163,6 +164,13 @@ public partial class MainWindow : Window
         {
             var p = tab.Profile;
             launch ??= CommandResolver.Resolve(p.Command, p.WorkingDir, p.Args);
+            launch = launch with { RunAsAdministrator = !smoke && (p.RunAsAdministrator ?? defaultRunAsAdministrator) };
+            if (!launch.RunAsAdministrator)
+            {
+                using var identity = WindowsIdentity.GetCurrent();
+                if (new WindowsPrincipal(identity).IsInRole(WindowsBuiltInRole.Administrator))
+                    throw new InvalidOperationException("AgentDeck 已以系統管理員身分執行。請以一般權限重新開啟 AgentDeck，再啟動一般工作階段。");
+            }
             tab.Session ??= new TerminalSession(launch, bridge.SendAsync);
             var old = tab.Session.Key;
             notifications.Forget(old);
@@ -249,7 +257,7 @@ public partial class MainWindow : Window
             switch (action)
             {
                 case "new":
-                    var dialog = new NewSession(ProfileStore.Load()) { Owner = this };
+                    var dialog = new NewSession(ProfileStore.Load(), defaultRunAsAdministrator) { Owner = this };
                     if (dialog.ShowDialog() == true) await AddAsync(dialog.Result, dialog.Launch);
                     break;
                 case "close" when manager.Active != null: await RemoveAsync(manager.Active); break;
@@ -284,7 +292,8 @@ public partial class MainWindow : Window
     void HookSettingsClick(object sender, RoutedEventArgs e) =>
         SettingsDialog().ShowDialog();
 
-    HookSettingsDialog SettingsDialog() => new(hooks, options, Diagnostic(), SaveNotifications) { Owner = this };
+    HookSettingsDialog SettingsDialog() => new(hooks, options, Diagnostic(), SaveNotifications,
+        defaultRunAsAdministrator, SaveDefaultRunAsAdministrator, elevationStorageNotice) { Owner = this };
 
     async void ClosingWindow(object? sender, CancelEventArgs e)
     {
@@ -362,8 +371,18 @@ public partial class MainWindow : Window
         var product = System.Diagnostics.FileVersionInfo.GetVersionInfo(exe).ProductVersion;
         if (VersionLabel.Text != (product == "dev" ? "dev" : "v" + product) || !VersionLabel.IsVisible)
             throw new Exception("Sidebar version differs from executable");
+        RunElevationSmokeChecks();
         CheckSessionTitles();
         var settings = SettingsDialog();
+        if (settings.DefaultAdministratorBox.IsChecked != true)
+            throw new Exception("Expected administrator sessions by default");
+        foreach (var value in new[] { false, true })
+        {
+            settings.DefaultAdministratorBox.IsChecked = value;
+            settings.DefaultAdministratorBox.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+            if (defaultRunAsAdministrator != value)
+                throw new Exception("Session elevation preference not applied");
+        }
         settings.NotificationPage.IsSelected = true;
         settings.EnabledBox.IsChecked = false;
         settings.EnabledBox.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
@@ -646,8 +665,8 @@ public partial class MainWindow : Window
             menu.PlacementTarget = row;
             menu.IsOpen = true;
             await System.Windows.Threading.Dispatcher.Yield();
-            if (menu.Items.Count != 3 || menu.Items[0] is not System.Windows.Controls.MenuItem { Header: "Start" })
-                throw new Exception("Restored session menu should offer Start, Edit, Rename");
+            if (menu.Items.Count != 4 || menu.Items[0] is not System.Windows.Controls.MenuItem { Header: "Start" })
+                throw new Exception("Restored session menu should offer Start, Edit, Rename and elevation");
             var edit = (System.Windows.Controls.MenuItem)menu.Items[1];
             edit.IsSubmenuOpen = true;
             await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);

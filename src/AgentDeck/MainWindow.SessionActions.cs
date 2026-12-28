@@ -30,11 +30,31 @@ public partial class MainWindow
         toggle.Header = action.Running ? "Stop" : "Start";
         toggle.CommandParameter = action;
         toggle.IsEnabled = edit.IsEnabled = ((MenuItem)menu.Items[2]).IsEnabled = !stopping && action.Current;
+        var elevation = (MenuItem)menu.Items[3];
+        elevation.CommandParameter = action;
+        elevation.IsEnabled = !stopping && action.Current && !action.Running;
+        elevation.IsChecked = tab.Profile.RunAsAdministrator ?? defaultRunAsAdministrator;
         foreach (MenuItem choice in edit.Items)
         {
             choice.CommandParameter = action;
             choice.IsChecked = Equals(choice.Tag, tab.Profile.CliType);
             choice.IsEnabled = !choice.IsChecked;
+        }
+    }
+
+    void SessionElevationClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is not MenuItem { CommandParameter: SessionAction action } item ||
+            stopping || !action.Current || action.Running) return;
+        try
+        {
+            if (!canSave) throw new IOException("無法安全寫入 sessions.json，請修復紀錄後再變更權限。");
+            manager.SaveProfile(action.Tab, action.Source with { RunAsAdministrator = item.IsChecked }, store);
+        }
+        catch (Exception ex)
+        {
+            if (smoke) Error(ex.ToString());
+            else ErrorDialog.ShowError(this, ex.Message, "無法變更工作階段權限");
         }
     }
 
@@ -82,7 +102,7 @@ public partial class MainWindow
 
         if (!action.Running)
         {
-            manager.SaveSwitch(tab, target!, destination);
+            manager.SaveProfile(tab, target!, destination);
             return;
         }
 
@@ -115,7 +135,7 @@ public partial class MainWindow
         finally { tab.Busy = false; }
 
         if (target == null) return;
-        manager.SaveSwitch(tab, target, destination);
+        manager.SaveProfile(tab, target, destination);
         await StartAsync(tab, launch);
     }
 }

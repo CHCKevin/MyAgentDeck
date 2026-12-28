@@ -3,7 +3,7 @@ using System.Text;
 
 namespace AgentDeck.Core;
 
-public sealed class PtyProcess : IAsyncDisposable
+public sealed class PtyProcess : ITerminalProcess
 {
     readonly IPtyConnection connection;
     readonly object shutdownLock = new();
@@ -11,6 +11,8 @@ public sealed class PtyProcess : IAsyncDisposable
     public int Pid => connection.Pid;
     public Task<int> Exit { get; }
     public StreamReader Output { get; }
+    TextReader ITerminalProcess.Output => Output;
+    bool ITerminalProcess.IsElevated => false;
 
     PtyProcess(IPtyConnection pty)
     {
@@ -54,8 +56,11 @@ public sealed class PtyProcess : IAsyncDisposable
     }
 
     public async Task WriteAsync(string text, CancellationToken ct = default)
+        => await WriteBytesAsync(Encoding.UTF8.GetBytes(text), ct);
+
+    internal async Task WriteBytesAsync(ReadOnlyMemory<byte> bytes, CancellationToken ct)
     {
-        await connection.WriterStream.WriteAsync(Encoding.UTF8.GetBytes(text), ct);
+        await connection.WriterStream.WriteAsync(bytes, ct);
         await connection.WriterStream.FlushAsync(ct);
     }
 

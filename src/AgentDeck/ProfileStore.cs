@@ -5,7 +5,7 @@ using System.Text.RegularExpressions;
 namespace AgentDeck;
 
 public record Profile(string Name, string CliType, string WorkingDir, string Command, string[] Args, string BadgeColor,
-    bool? UseDirectoryName = null)
+    bool? UseDirectoryName = null, bool? RunAsAdministrator = null)
 {
     // Older sessions stored the template name and user label in the same field.
     string DefaultName => CliType switch

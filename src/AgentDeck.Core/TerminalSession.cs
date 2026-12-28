@@ -2,21 +2,45 @@ namespace AgentDeck.Core;
 
 public enum SessionState { Created, Starting, Running, Stopping, Exited, Failed }
 
-public sealed class TerminalSession(Launch launch, Func<OutputBatch, CancellationToken, Task> send)
+public sealed class TerminalSession
     : IAsyncDisposable
 {
+    readonly Launch launch;
+    readonly Func<OutputBatch, CancellationToken, Task> send;
+    readonly Func<Launch, CancellationToken, Task<ITerminalProcess>> start;
     readonly SemaphoreSlim gate = new(1);
     readonly CancellationTokenSource lifetime = new();
     CancellationTokenSource? output;
-    PtyProcess? current;
+    ITerminalProcess? current;
     Task completion = Task.CompletedTask;
     volatile SessionState state;
     public SessionState State => state;
     public bool IsAlive => current is { Exit.IsCompletedSuccessfully: false };
+    public bool IsElevated => state == SessionState.Running
+        && current is { IsElevated: true, Exit.IsCompleted: false };
     public SessionKey Key { get; private set; } = new(Guid.NewGuid(), 0);
     public Task Completion => completion;
     public int? ExitCode { get; private set; }
     readonly SemaphoreSlim input = new(1);
+
+    public TerminalSession(Launch launch, Func<OutputBatch, CancellationToken, Task> send)
+        : this(launch, send, StartProcessAsync) { }
+
+    internal TerminalSession(Launch launch, Func<OutputBatch, CancellationToken, Task> send,
+        Func<Launch, CancellationToken, Task<ITerminalProcess>> start)
+    {
+        this.launch = launch;
+        this.send = send;
+        this.start = start;
+    }
+
+    static async Task<ITerminalProcess> StartProcessAsync(Launch launch, CancellationToken ct)
+    {
+        if (!launch.RunAsAdministrator) return await PtyProcess.StartAsync(launch, ct);
+        if (!OperatingSystem.IsWindows())
+            throw new PlatformNotSupportedException("管理員 Session 僅支援 Windows。");
+        return await ElevatedTerminal.StartAsync(launch, ct);
+    }
 
     public async Task WriteAsync(SessionKey key, string text, CancellationToken ct = default)
     {
@@ -41,7 +65,7 @@ public sealed class TerminalSession(Launch launch, Func<OutputBatch, Cancellatio
         catch (Exception error) when (ClosedDuringIo(process, error)) { }
     }
 
-    bool ClosedDuringIo(PtyProcess process, Exception error)
+    bool ClosedDuringIo(ITerminalProcess process, Exception error)
     {
         // A delayed resize or input can arrive while the last batch awaits its ACK.
         return (process.Exit.IsCompleted || state != SessionState.Running || current != process)
@@ -59,7 +83,7 @@ public sealed class TerminalSession(Launch launch, Func<OutputBatch, Cancellatio
             ExitCode = null;
             state = SessionState.Starting;
             var configured = prepare?.Invoke(Key, launch) ?? launch;
-            current = await PtyProcess.StartAsync(configured, lifetime.Token);
+            current = await start(configured, lifetime.Token);
             output = new();
             state = SessionState.Running;
             completion = ObserveAsync(current, Key, output.Token);
@@ -72,7 +96,7 @@ public sealed class TerminalSession(Launch launch, Func<OutputBatch, Cancellatio
         finally { gate.Release(); }
     }
 
-    async Task ObserveAsync(PtyProcess process, SessionKey key, CancellationToken ct)
+    async Task ObserveAsync(ITerminalProcess process, SessionKey key, CancellationToken ct)
     {
         var pump = TerminalOutputPump.RunAsync(process.Output, key, send, ct, process.Exit);
         try
