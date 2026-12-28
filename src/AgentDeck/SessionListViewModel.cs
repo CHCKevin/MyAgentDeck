@@ -23,7 +23,9 @@ internal sealed class SessionListViewModel
     readonly HashSet<SessionGroup> collapsed;
     readonly HashSet<SessionGroup> preferred;
     readonly Dictionary<SessionTab, SessionGroup> groups = [];
-    readonly Dictionary<SessionTab, DispatcherTimer> deferredGroups = [];
+    readonly Dictionary<SessionTab, long> statusOrder = [];
+    readonly Dictionary<SessionTab, (DispatcherTimer Timer, long OriginalOrder)> deferredGroups = [];
+    long lastChange;
     SessionTab? selectingFromClick;
     public bool Grouped { get; private set; }
     public object[] Rows { get; private set; } = [];
@@ -50,6 +52,7 @@ internal sealed class SessionListViewModel
             StopDeferral(tab);
             tab.HasStatusChange = false;
             groups.Remove(tab);
+            statusOrder.Remove(tab);
         }
         foreach (var tab in manager.Tabs)
             if (groups.TryAdd(tab, SessionGroupPolicy.Classify(tab.Status)))
@@ -65,31 +68,32 @@ internal sealed class SessionListViewModel
         else if (!Grouped)
             tab.HasStatusChange = true;
 
+        var originalOrder = statusOrder.GetValueOrDefault(tab);
+        statusOrder[tab] = ++lastChange;
         var next = SessionGroupPolicy.Classify(tab.Status);
         if (deferredGroups.ContainsKey(tab)) return;
         if (Grouped && selectingFromClick == tab && next != groups[tab])
         {
             var timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(3) };
             timer.Tick += (_, _) => EndDeferral(tab);
-            deferredGroups.Add(tab, timer);
+            deferredGroups.Add(tab, (timer, originalOrder));
             timer.Start();
             return;
         }
-        if (UpdateGroup(tab, next) && Grouped) Refresh();
+        UpdateGroup(tab, next);
+        if (Grouped) Refresh();
     }
 
-    bool UpdateGroup(SessionTab tab, SessionGroup next, bool reveal = false)
+    void UpdateGroup(SessionTab tab, SessionGroup next, bool reveal = false)
     {
-        bool moved = next != groups[tab];
         groups[tab] = next;
-        bool expanded = (next == SessionGroup.Attention || reveal) && collapsed.Remove(next);
-        return moved || expanded;
+        if (next == SessionGroup.Attention || reveal) collapsed.Remove(next);
     }
 
     bool StopDeferral(SessionTab tab)
     {
-        if (!deferredGroups.Remove(tab, out var timer)) return false;
-        timer.Stop();
+        if (!deferredGroups.Remove(tab, out var deferred)) return false;
+        deferred.Timer.Stop();
         return true;
     }
 
@@ -97,7 +101,7 @@ internal sealed class SessionListViewModel
     {
         if (!StopDeferral(tab)) return;
         bool active = manager.Active == tab;
-        if (!UpdateGroup(tab, SessionGroupPolicy.Classify(tab.Status), reveal: active)) return;
+        UpdateGroup(tab, SessionGroupPolicy.Classify(tab.Status), reveal: active);
         Refresh();
         if (active) ActiveRegrouped?.Invoke();
     }
@@ -167,7 +171,10 @@ internal sealed class SessionListViewModel
             {
                 bool hidden = collapsed.Contains(group.Key);
                 rows.Add(new GroupHeader(group.Key, group.Count(), hidden));
-                if (!hidden) rows.AddRange(group);
+                if (!hidden) rows.AddRange(group.OrderByDescending(tab =>
+                    deferredGroups.TryGetValue(tab, out var deferred)
+                        ? deferred.OriginalOrder
+                        : statusOrder.GetValueOrDefault(tab)));
             }
             Rows = rows.ToArray();
         }
