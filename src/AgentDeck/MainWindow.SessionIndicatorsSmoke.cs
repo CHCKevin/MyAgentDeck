@@ -133,8 +133,20 @@ public partial class MainWindow
         Expect(!third.HasStatusChange, "Keyboard-style activation did not clear the status marker");
 
         list.ToggleMode();
+        Expect(list.Rows.OfType<SessionTab>().SequenceEqual(new[] { third, first, second, removed }),
+            "Grouped sidebar did not use status changes recorded in open order and keep unchanged rows in opening order");
+        first.Status = "Starting";
+        third.Status = "Starting";
+        first.Status = "Working";
+        Expect(list.Rows.OfType<SessionTab>().Take(2).SequenceEqual(new[] { first, third }),
+            "A status change within the running group did not move the session to the top");
+        third.Status = "Starting";
+        Expect(list.Rows.OfType<SessionTab>().Take(2).SequenceEqual(new[] { first, third }),
+            "Repeating a status reordered the running group");
         list.Toggle(SessionGroup.Ready);
         first.Status = "Completed";
+        Expect(list.Rows.OfType<SessionTab>().Skip(1).SequenceEqual(new[] { first, second, removed }),
+            "A session that changed groups did not move to the top of its new group");
         Expect(!first.HasStatusChange, "Grouped mode set a status marker");
         sessions.PropertyChanged += ViewCompleted;
         void ViewCompleted(object? sender, PropertyChangedEventArgs args)
@@ -172,6 +184,9 @@ public partial class MainWindow
         list.SelectFromClick(second);
         Expect(sessions.Active == second && second.Status == "Idle" && VisibleGroup(second) == SessionGroup.Completed,
             "Second session did not keep its own group after clicking");
+        third.Status = "Waiting";
+        Expect(list.Rows.OfType<SessionTab>().Skip(1).SequenceEqual(new[] { first, second, removed }),
+            "A deferred status change reordered the original group before the click delay expired");
 
         var firstMoved = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
         var secondMoved = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -179,14 +194,15 @@ public partial class MainWindow
         {
             if (VisibleGroup(first) == SessionGroup.Attention)
                 firstMoved.TrySetResult(firstElapsed.ElapsedMilliseconds >= 2900 &&
-                    VisibleGroup(second) == SessionGroup.Completed);
+                    VisibleGroup(second) == SessionGroup.Completed &&
+                    list.Rows.OfType<SessionTab>().Take(2).SequenceEqual(new[] { third, first }));
             if (VisibleGroup(second) == SessionGroup.Ready)
                 secondMoved.TrySetResult(secondElapsed.ElapsedMilliseconds >= 2900);
         }
         list.Changed += ObserveMoves;
         ObserveMoves();
         Expect(await firstMoved.Task.WaitAsync(TimeSpan.FromSeconds(6)),
-            "First click did not keep its original three-second deadline");
+            "First click did not keep its original deadline or sorted by expiry time instead of status change");
         Expect(await secondMoved.Task.WaitAsync(TimeSpan.FromSeconds(6)),
             "Second click ended too early or left the active session hidden");
         list.Changed -= ObserveMoves;
@@ -210,7 +226,35 @@ public partial class MainWindow
             "Keyboard-style activation delayed regrouping");
         int refreshes = 0;
         list.Changed += () => refreshes++;
-        await Task.Delay(3200);
+        await Task.WhenAll(Task.Delay(3200), CheckSidebarReturnToOriginalGroupAsync(profile));
         Expect(refreshes == 0, "Cancelled grouping refreshed the sidebar");
+    }
+
+    static async Task CheckSidebarReturnToOriginalGroupAsync(Profile profile)
+    {
+        var sessions = new SessionManager();
+        var first = new SessionTab(profile) { Number = 1, Status = "Completed" };
+        var second = new SessionTab(profile) { Number = 2, Status = "Completed" };
+        sessions.Tabs.Add(first);
+        sessions.Tabs.Add(second);
+        var list = new SessionListViewModel(sessions, new(true, []));
+        sessions.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName == nameof(SessionManager.Active) && sessions.Active == second)
+                second.Status = "Idle";
+        };
+
+        list.SelectFromClick(second);
+        second.Status = "Completed";
+        bool IsSecondFirst() => list.Rows.OfType<SessionTab>().First() == second;
+        if (IsSecondFirst())
+            throw new Exception("Returning to the original group reordered the session during the click delay");
+
+        var reordered = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        list.Changed += () =>
+        {
+            if (IsSecondFirst()) reordered.TrySetResult(true);
+        };
+        await reordered.Task.WaitAsync(TimeSpan.FromSeconds(6));
     }
 }
