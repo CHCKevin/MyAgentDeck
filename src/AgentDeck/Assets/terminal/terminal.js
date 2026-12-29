@@ -27,10 +27,17 @@ function create(id, generation) {
     const send = (type, fields = {}) => host.postMessage({type,id,generation,...fields});
     const el = document.body.appendChild(document.createElement('main'));
     const term = new Terminal({
+        allowProposedApi:true, // xterm 5.5 requires this for term.unicode.
         fontFamily: '"Cascadia Mono", "JetBrains Mono", Consolas, "Microsoft JhengHei UI", monospace',
         fontSize:15, lineHeight:1.15, cursorBlink:true, scrollback:10000,
         theme:{background:'#0d1117', foreground:'#dfe6f2',cursor:'#64e1bc',selectionBackground:'#32486a'}
     });
+    try {
+        term.loadAddon(new Unicode11Addon.Unicode11Addon());
+        term.unicode.activeVersion = '11';
+    } catch (error) {
+        console.warn('Unicode 11 unavailable, using default terminal widths.', error);
+    }
     const addon = new FitAddon.FitAddon();
     term.loadAddon(addon);
     term.open(el);
