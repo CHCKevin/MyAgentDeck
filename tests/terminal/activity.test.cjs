@@ -73,3 +73,42 @@ test('Antigravity requires current progress and a cancel footer, with Waiting fi
     assert.equal(agy(['Ran 6 commands']), 'Idle');
     assert.equal(agy([], 'auto'), 'Idle');
 });
+
+const thinking = '⠿ Analysis of unit tests reveals scenarios where reviewers evaluate to empty arrays... 19s';
+
+test('Antigravity thinking above the composer is Working with the cancel footer', () => {
+    assert.equal(agy(['> A', thinking]), 'Working');
+    assert.equal(agy(['⠋ Reviewing the request 1m 05s']), 'Working');
+});
+
+test('Antigravity requires a current timed spinner and retains Waiting priority', () => {
+    assert.equal(agy([thinking], 'auto'), 'Idle');
+    assert.equal(agy([thinking, '> new request']), 'Idle');
+    assert.equal(agy(['Analysis of unit tests finished after 19s']), 'Idle');
+    assert.equal(agy(['⠿ Analysis of unit tests']), 'Idle');
+    assert.equal(agy([thinking], 'esc to cancel · enter to confirm'), 'Waiting');
+});
+
+test('Antigravity recognizes a timer on an xterm wrap but treats a separate row as Idle', async () => {
+    const rows = [thinking.slice(0, -3), '19s', '└ Tip: Use /skills', '────', '>', '────', 'esc to cancel'];
+    let timerWrapped = true;
+    const buffer = {
+        baseY: 0,
+        cursorY: 4,
+        getLine: i => ({
+            isWrapped: i === 1 && timerWrapped,
+            translateToString: trimRight => trimRight ? rows[i].trimEnd() : rows[i]
+        })
+    };
+    const events = [];
+    const monitor = monitorActivity({rows: rows.length, buffer: {active: buffer}},
+        (_, {data}) => events.push(data));
+    try {
+        monitor.output();
+        await new Promise(resolve => setTimeout(resolve, 200));
+        timerWrapped = false;
+        monitor.output();
+        await new Promise(resolve => setTimeout(resolve, 200));
+        assert.deepEqual(events, ['Working', 'Idle']);
+    } finally { monitor.dispose(); }
+});
