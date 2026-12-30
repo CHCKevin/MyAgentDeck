@@ -1,6 +1,6 @@
 # AgentDeck 系統架構
 
-最後核對日期為 2026-12-29。程式基準為 PR #16 與本分支的終端機欄寬修正。本文件持續更新，記錄目前行為及已核准的設計決策。
+最後核對日期為 2026-12-30。程式基準為 PR #17 與本分支的終端機中文組字與 Antigravity 狀態修正。本文件持續更新，記錄目前行為及已核准的設計決策。
 
 | 範圍 | 進度 | 閱讀重點 |
 |---|---|---|
@@ -16,6 +16,8 @@
 一個 WPF 視窗管理多個頁籤。所有終端機共用單一 WebView2，每個已啟動的頁籤有獨立的 xterm.js 實例與 ConPTY。切換頁籤時，背景程序繼續運作。
 
 每個 xterm.js 5.5.0 實例在首次輸出前載入離線的 `@xterm/addon-unicode11` 0.8.0，透過 `allowProposedApi` 選用 Unicode 11。所有 CLI 與渲染器共用此欄寬規則，不改寫 ConPTY 輸出。套件無法啟用時，終端保留預設欄寬並在主控台警告。[欄寬回歸測試](../tests/terminal/unicode.test.cjs) 驗證連續滿欄輸出、切換、縮放及回退。Unicode 11 不涵蓋所有新版或組合 Emoji。
+
+在 [終端鍵盤處理器](../src/AgentDeck/Assets/terminal/terminal.js) 中，Caps Lock 按下時略過 xterm.js 的組字處理，保留系統預設行為。實機驗收時，中文組字途中按 Caps Lock 應能繼續看到組字，確認時只輸入一次，英文大小寫切換仍正常。
 
 ```text
 WPF MainWindow ── SessionManager ── SessionTab（可尚未啟動）
@@ -209,3 +211,5 @@ Build-AgentDeck.ps1 注入 FileVersion 及 InformationalVersion，核對 EXE 與
 | 2026-12-28 | 狀態分組內排序（已實作） | 使用 Status 變更事件序號穩定降冪排序，避免重複回報或延遲歸組計時器改變先後順序 |
 | 2026-12-28 | 工作階段預設提權，允許逐列覆寫 | 每次啟動使用獨立的同帳戶管理員程序，讓主視窗和通知維持一般權限。接受每次啟動可能出現 UAC 的成本 |
 | 2026-12-29 | 所有 CLI 採用離線 Unicode 11 欄寬規則（已實作） | Unicode 6 將 ✅ 算成一欄。改用兩欄後，連續輸出填滿每列的表格時，下一列仍從第一欄開始 |
+| 2026-12-30 | 由系統處理 Caps Lock | xterm.js 5.5.0 會把此鍵當作組字結束。即使事件未標記組字中，也要避免提前送出待確認文字 |
+| 2026-12-30 | 擴充 Antigravity 的 Working 判定 | 沿用 12 月 21 日的掃描範圍、取消提示及 Waiting 優先順序。除執行指令外，也辨識以點字旋轉符號開頭、含思考文字且以耗時結尾的進度列，僅依 xterm.js 的 isWrapped 合併進度列的自動換行，避免輸入框可見時誤判 Idle。 |

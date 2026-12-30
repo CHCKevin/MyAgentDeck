@@ -52,6 +52,8 @@ function create(id, generation) {
         send('input',{data});
     });
     term.attachCustomKeyEventHandler(e => {
+        // Let Windows toggle Caps Lock without xterm 5.5 finalizing pending IME text.
+        if (e.type === 'keydown' && (e.key === 'CapsLock' || e.code === 'CapsLock' || e.keyCode === 20)) return false;
         if (e.isComposing || e.keyCode === 229) return true;
         const k = e.key.toLowerCase();
         let action;

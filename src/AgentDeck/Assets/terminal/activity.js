@@ -18,6 +18,9 @@ function hasAntigravityProgress(lines, promptIndex) {
     if (!lines.slice(promptIndex + 1).some(line => /^esc to cancel\b/i.test(line))) return false;
     for (let i = promptIndex - 1; i >= Math.max(0, promptIndex - 6); --i) {
         if (/^[❯›>](?:\s|$)/.test(lines[i])) break;
+        // Antigravity shows free-form reasoning between a Braille spinner and elapsed time.
+        if (/^[\u2801-\u28ff]\s+\S.*\s(?:\d+h\s*)?(?:\d+m\s*)?\d+(?:\.\d+)?s$/i.test(lines[i]))
+            return true;
         if (/^(?:\S+\s+)?Running command(?:\.{3}|…)(?:\s*(?:\d+h\s*)?(?:\d+m\s*)?\d+(?:\.\d+)?s)?$/i.test(lines[i]))
             return true;
     }
@@ -64,10 +67,20 @@ function monitorActivity(term, send) {
             timer = setTimeout(() => {
                 timer = null;
                 const b = term.buffer.active;
-                const line = y => b.getLine(b.baseY + y)?.translateToString(true).trim() || '';
+                const row = y => b.getLine(b.baseY + y);
+                const line = y => row(y)?.translateToString(true).trim() || '';
                 const lines = [];
                 for (let y = term.rows - 1; y >= 0 && lines.length < 9; --y) {
-                    const text = line(y);
+                    let text = line(y);
+                    // Reassemble only spinner rows, never unrelated output or scrollback.
+                    if (/^[\u2801-\u28ff]/.test(text) && !row(y).isWrapped && y + 1 < term.rows && row(y + 1)?.isWrapped) {
+                        text = row(y).translateToString(false);
+                        for (let next = y + 1; next < term.rows && row(next)?.isWrapped; ++next) {
+                            if (line(next)) lines.shift();
+                            text += row(next).translateToString(false);
+                        }
+                        text = text.trim();
+                    }
                     if (text) lines.unshift(text);
                 }
                 const state = detectActivity(lines, line(b.cursorY));
